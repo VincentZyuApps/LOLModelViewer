@@ -34,8 +34,12 @@ DisableProgramGroupPage=yes
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Tasks]
+Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
+
 [Files]
 Source: "{#PublishDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{userprograms}\LOL Model Viewer"; Filename: "{app}\LOLModelViewer.Winui.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\LOL Model Viewer"; Filename: "{app}\LOLModelViewer.Winui.exe"; WorkingDir: "{app}"; Tasks: desktopicon
