@@ -1,4 +1,7 @@
-param([string]$OutputDirectory = (Join-Path $PWD 'artifacts'))
+param(
+    [string]$OutputDirectory = (Join-Path $PWD 'artifacts'),
+    [string]$InnoCompiler = 'ISCC.exe'
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -7,6 +10,9 @@ $name = "LOLModelViewer-$version-win-x64"
 $output = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $publish = Join-Path $output "$name-$([guid]::NewGuid().ToString('N'))"
 $zip = Join-Path $output "$name.zip"
+$setup = Join-Path $output "$name-setup.exe"
+$iscc = (Get-Command $InnoCompiler -CommandType Application -ErrorAction Stop).Source
+$installer = Join-Path $PSScriptRoot 'winui-installer.iss'
 
 try {
     dotnet publish (Join-Path $repo 'LOLModelViewer.Winui/LOLModelViewer.Winui.csproj') `
@@ -26,10 +32,18 @@ try {
         Where-Object Name -Match '\.(wad(\.client)?|skn|skl|anm|dds|tex|glb|gltf)$'
     if ($gameFiles) { throw 'The package must not contain game assets.' }
 
-    Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip -Force
-    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath "$zip.sha256" -Value "$hash  $name.zip" -Encoding ascii
-    Write-Host "SHA256 ($name.zip) = $hash"
+    tar.exe -a -cf $zip -C $publish .
+    if ($LASTEXITCODE -ne 0) { throw "ZIP packaging failed ($LASTEXITCODE)." }
+    & $iscc "/DProductVersion=$version" "/DPublishDirectory=$publish" "/DArtifactDirectory=$output" $installer
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $setup -PathType Leaf)) {
+        throw "Inno Setup compilation failed ($LASTEXITCODE)."
+    }
+    foreach ($asset in @($zip, $setup)) {
+        $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+        $filename = Split-Path -Leaf $asset
+        Set-Content -LiteralPath "$asset.sha256" -Value "$hash  $filename" -Encoding ascii
+        Write-Host "SHA256 ($filename) = $hash"
+    }
 }
 finally {
     if (Test-Path -LiteralPath $publish) { Remove-Item -LiteralPath $publish -Recurse -Force }

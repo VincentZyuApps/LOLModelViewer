@@ -43,6 +43,7 @@ function nativeLabels() {
 export function connectNativeUi(native, setViewportOption, getSourceState, applyLocale) {
   const get = (id) => document.getElementById(id);
   let scheduled = false;
+  let filterEditRevision = 0;
   function sendState() {
     scheduled = false;
     const library = get('library');
@@ -57,6 +58,8 @@ export function connectNativeUi(native, setViewportOption, getSourceState, apply
       locale: getLocale(),
       labels: nativeLabels(),
       filterEnabled: !get('filter').disabled,
+      filterText: get('filter').value,
+      filterEditRevision,
       chooseEnabled: !get('choose-dir').disabled,
       restoreEnabled: !get('restore-folder').disabled,
       selectedChampion: library.querySelector('[aria-current=true]')?.dataset.champion,
@@ -111,6 +114,7 @@ export function connectNativeUi(native, setViewportOption, getSourceState, apply
       case 'poster': get('poster-toggle').click(); break;
       case 'viewport-option': setViewportOption(data.value, data.enabled === true); break;
       case 'filter':
+        filterEditRevision = data.filterEditRevision;
         get('filter').value = data.value;
         get('filter').dispatchEvent(new Event('input', { bubbles: true }));
         break;

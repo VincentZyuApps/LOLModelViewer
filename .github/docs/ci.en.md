@@ -9,14 +9,14 @@ The [WinUI workflow](../workflows/winui-release.yml) checks only the latest comm
 | Marker in commit message | Test and build | Windows x64 artifact | GitHub Release |
 | --- | --- | --- | --- |
 | `[build-action]` or `[build action]` | Yes | Uploaded for 7 days | No |
-| `[build-release]` or `[build release]` | Yes, on `main` only | Uploaded for 7 days | Creates the `vx.y.z` tag and a release with the portable ZIP and SHA-256 checksum |
+| `[build-release]` or `[build release]` | Yes, on `main` only | Uploaded for 7 days | Creates the `vx.y.z` tag and a release with the portable ZIP and EXE installer |
 | No matching marker | Skipped | Not uploaded | No |
 
 Markers are case-sensitive and require brackets. The release marker takes precedence when both markers are present. A release marker outside `main` fails without starting the build.
 
 Before releasing, set the same `x.y.z` version in `package.json`, both root version entries in `package-lock.json`, and the WinUI project file. For example, push a commit with the message `release: v0.1.1 [build-release]` to `main`. The workflow tags that commit after the build and checksum checks pass. No manual tagging is required, and existing tags are not moved.
 
-To reproduce the build locally, install Node.js 22 with npm and the .NET 10 SDK on Windows x64. The app also requires the Edge WebView2 Runtime. Run these commands from the repository root:
+To reproduce the build locally on Windows x64, install Node.js 22 with npm, the .NET 10 SDK, and Inno Setup 6.7.4 (add `ISCC.exe` to PATH or pass its path via `-InnoCompiler`). The app also requires the Edge WebView2 Runtime. Run these commands from the repository root:
 
 ```powershell
 npm --prefix LOLModelViewer.Webui ci
@@ -25,7 +25,7 @@ npm --prefix LOLModelViewer.Webui run build
 ./.github/scripts/package-winui.ps1
 ```
 
-The ZIP and checksum are written to `artifacts/`. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
+The portable ZIP, EXE installer, and SHA-256 checksums are written to `artifacts/`. Checksum files stay in the Actions artifact; GitHub provides a `digest` for each Release asset. Choose a writable folder on first install. Upgrades reuse that folder and keep WebView2 data. Extracted ZIP copies are not detected as installations. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
 
 ## GitHub Pages Deployment
 
