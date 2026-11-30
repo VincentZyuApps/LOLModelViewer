@@ -55,7 +55,7 @@
 
 三栏共用相机，操作任一栏都会同步更新另外两栏。
 
-## 🧑💻 本地开发：WebUI
+## 🛠️ 本地开发：WebUI
 
 在线版无需安装 Node.js。从源码运行需要 Node.js 20.19+（20.x）或 22.12+，以及 npm：
 
@@ -68,7 +68,7 @@ npm --prefix LOLModelViewer.Webui run dev
 
 打开 <http://127.0.0.1:20091/>。推荐 Chrome 或 Edge：目录记忆和恢复依赖浏览器的目录授权接口，3D 预览需要 WebGL 2。
 
-## 🧑💻 本地开发：WinUI
+## 🛠️ 本地开发：WinUI
 
 从源码构建需要 .NET 10 SDK，以及上文的 Node.js 和 npm。
 
