@@ -23,11 +23,11 @@
 
 ### WebUI
 
-待补充 WebUI 截图。
+![WebUI 界面预览](docs/images/preview/preview.webui.png)
 
 ### WinUI
 
-待补充 WinUI 截图。
+![WinUI 界面预览](docs/images/preview/preview.winui.png)
 
 ## 快速上手
 
