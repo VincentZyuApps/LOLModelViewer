@@ -61,7 +61,7 @@
 
 ```powershell
 git clone https://github.com/VincentZyuApps/LOLModelViewer.git
-Set-Location lol-model-viewer
+cd LOLModelViewer
 npm --prefix LOLModelViewer.Webui ci
 npm --prefix LOLModelViewer.Webui run dev
 ```
