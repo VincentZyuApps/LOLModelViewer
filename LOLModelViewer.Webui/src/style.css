@@ -150,6 +150,10 @@ select:hover:not(:disabled),button:hover:not(:disabled):not(.segmented button){b
 }
 .folder-loading-card strong{font-size:18px}
 .folder-loading-card small{color:var(--muted)}
+.folder-loading-card :is(span,small):empty{display:none}
+.folder-loading-card progress{width:100%;height:6px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:var(--line)}
+.folder-loading-card progress::-webkit-progress-bar{background:var(--line)}
+.folder-loading-card progress::-webkit-progress-value{background:var(--accent);transition:inline-size .15s linear}
 .folder-loading-ring{
   box-sizing:border-box;width:30px;height:30px;margin-bottom:4px;border:3px solid var(--line);
   border-top-color:var(--accent);border-right-color:var(--accent);border-radius:50%

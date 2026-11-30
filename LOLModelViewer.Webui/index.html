@@ -71,8 +71,9 @@
           <div id="folder-loading" class="folder-loading" role="status" aria-atomic="true" hidden>
             <div class="folder-loading-card">
               <span class="folder-loading-ring" aria-hidden="true"></span>
-              <strong data-i18n="web.loadingTitle">正在加载客户端</strong>
+              <strong id="folder-loading-title" data-i18n="web.loadingTitle">正在加载客户端</strong>
               <span id="folder-loading-step"></span>
+              <progress id="folder-loading-bar" hidden></progress>
               <small data-i18n="web.loadingNote">只读取本地文件，首次扫描可能需要一点时间。</small>
             </div>
           </div>

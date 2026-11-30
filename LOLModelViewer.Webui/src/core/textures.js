@@ -41,7 +41,7 @@ export function parseTexture(bytes) {
   return { width, height, format, data: bytes.subarray(offset, offset + size) };
 }
 
-export async function decodeTexture(bytes, wasmPath) {
+export async function decodeTexture(bytes, wasmPath, yieldTo) {
   const { width, height, format, data } = parseTexture(bytes);
   if (format === 'rgba') return { width, height, rgba: Uint8Array.from(data) };
   let rgba;
@@ -51,6 +51,23 @@ export async function decodeTexture(bytes, wasmPath) {
     rgba = await codecs[format][1](data, width, height);
   }
   if (!rgba || rgba.length !== width * height * 4) throw new Error('贴图解码失败');
-  for (let i = 0; i < rgba.length; i += 4) [rgba[i], rgba[i + 2]] = [rgba[i + 2], rgba[i]];
+  await swapChannels(rgba, yieldTo);
   return { width, height, rgba };
+}
+
+// WASM 输出 BGRA，这里就地交换 R/B 通道。用 32 位整字交换（依赖小端序）比逐像素解构快一个量级，
+// 再按时间切片让出一帧，避免整张图解码期间界面长时间无响应。
+const SWAP_SLICE_MS = 16;
+async function swapChannels(rgba, yieldTo) {
+  if (rgba.byteOffset % 4 !== 0) {
+    for (let i = 0; i < rgba.length; i += 4) { const t = rgba[i]; rgba[i] = rgba[i + 2]; rgba[i + 2] = t; }
+    return;
+  }
+  const u32 = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length >>> 2);
+  let slice = yieldTo ? performance.now() + SWAP_SLICE_MS : Infinity;
+  for (let i = 0; i < u32.length; i++) {
+    const v = u32[i];
+    u32[i] = (v & 0xff00ff00) | ((v & 0xff) << 16) | ((v >>> 16) & 0xff);
+    if (performance.now() > slice) { await yieldTo(); slice = performance.now() + SWAP_SLICE_MS; }
+  }
 }

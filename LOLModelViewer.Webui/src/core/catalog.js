@@ -1,4 +1,5 @@
 import { LocalizedError } from '../i18n.js';
+import { yieldToPaint } from '../progress.js';
 import { isClientMetadata } from './client-info.js';
 
 const baseArchive = /^([a-z\d_]+)\.wad\.client$/i;
@@ -39,9 +40,18 @@ export function toArchive(name) {
   return baseArchive.exec(name)?.[1] ?? null;
 }
 
-export function folderFromFiles(files) {
+// 整理大目录时每隔一批让出一帧并回报进度，避免主线程长时间无响应。
+const ARRANGE_CHUNK = 400;
+
+export async function folderFromFiles(files, onProgress) {
   const root = { kind: 'directory', children: new Map() };
+  let done = 0;
   for (const file of files) {
+    done++;
+    if (onProgress && done % ARRANGE_CHUNK === 0) {
+      onProgress(done, files.length);
+      await yieldToPaint();
+    }
     const [name, ...parts] = file.webkitRelativePath.split('/');
     if (!name || !parts.length) continue;
     root.name = name;
@@ -71,10 +81,14 @@ export function folderFromFiles(files) {
     };
   }
   if (!root.name) throw new LocalizedError('web.errNoFolder');
+  onProgress?.(files.length, files.length);
   return handle(root);
 }
 
-export async function scanFolder(root) {
+// 扫描目录时每隔一批让出一帧并回报已扫描数量（目录条目数在遍历前未知）。
+const SCAN_CHUNK = 200;
+
+export async function scanFolder(root, onProgress) {
   for (const pattern of sources) {
     if (!pattern.length && root.name.toLowerCase() !== 'champions') continue;
     let directory = root;
@@ -86,7 +100,13 @@ export async function scanFolder(root) {
     }
     const entries = [];
     const locales = new Set();
+    let scanned = 0;
     for await (const [filename, handle] of directory.entries()) {
+      scanned++;
+      if (onProgress && scanned % SCAN_CHUNK === 0) {
+        onProgress(scanned);
+        await yieldToPaint();
+      }
       if (handle.kind !== 'file') continue;
       const name = toArchive(filename);
       if (name) entries.push({ name, getFile: () => handle.getFile() });

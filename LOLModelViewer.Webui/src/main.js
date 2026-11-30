@@ -9,6 +9,7 @@ import { decodeTexture } from './core/textures.js';
 import { Viewport } from './viewport.js';
 import { connectNativeUi } from './native-ui.js';
 import { applyDom, applyHtmlLang, errorMessage, formatMessage, getLocale, initLocale, localeIds, localeLabel, LocalizedError, message, persistLocale, setLocale, t } from './i18n.js';
+import { createProgress, yieldToPaint } from './progress.js';
 
 initLocale();
 applyHtmlLang();
@@ -255,6 +256,7 @@ async function selectChampion(entry) {
   modelHeading(titleFor(entry.name));
   clearModel(message('web.readingPacks'), titleFor(entry.name));
   status(message('web.readingWad', { name: entry.name }));
+  beginProgress(message('web.loadingModels'), message('web.stepReadingPack', { name: entry.name }));
   try {
     item.file = await entry.getFile();
     if (op !== sequence) return;
@@ -278,6 +280,8 @@ async function selectChampion(entry) {
     if (op !== sequence) return;
     ui.skin.replaceChildren(new Option(t('web.noSkins')));
     failed(e);
+  } finally {
+    if (op === sequence) endProgress();
   }
 }
 
@@ -291,17 +295,24 @@ async function selectSkin(id) {
   clearModel(message('web.loadingModels'), () => `${titleFor(name)} · ${formatMessage(labelMessage)}`);
   loadPoster(gameData, skin, op, label).catch(() => {});
   status(message('web.readingSkin', { name, id }));
+  beginProgress(message('web.loadingModels'), message('web.stepParsingSkin'));
   try {
     if (viewportError) throw viewportError;
     const { model } = await invoke(file, name, id);
     if (op !== sequence) return;
+    const total = model.textures.length;
     const textures = [];
-    for (const texture of model.textures) {
+    for (let index = 0; index < total; index++) {
       if (op !== sequence) return;
-      try { textures.push(await decodeTexture(texture.bytes, wasmOriginPath)); }
+      const texture = model.textures[index];
+      // 报进度「解码贴图 i / n · X%」，并在每张之间让出一帧（对策 A 的分片让步）。
+      progress.step(message('web.stepDecodingTextures'), index + 1, total);
+      try { textures.push(await decodeTexture(texture.bytes, wasmOriginPath, yieldToPaint)); }
       catch (e) { textures.push(null); model.warnings.push(`${texture.label}：${e.message}`); }
+      await yieldToPaint();
     }
     if (op !== sequence) return;
+    progress.step(message('web.stepUploading'), total, total);
     applyDefaultViewMode();
     const triangles = viewport.setModel(model, textures);
     ui.empty.hidden = true;
@@ -309,6 +320,7 @@ async function selectSkin(id) {
     showModelInfo(file, version, id, model, textures, triangles);
     status(message('web.modelLoaded'));
   } catch (e) { if (op === sequence) failed(e); }
+  finally { if (op === sequence) endProgress(); }
 }
 
 let folderRequest = 0;
@@ -351,40 +363,45 @@ let savedFolder, nativeSaved = false, nativeRequest, nativeInput;
 let saveQueue = Promise.resolve();
 const native = window.chrome?.webview;
 const restoreButton = ui['restore-folder'];
-const folderLoading = $('folder-loading'), folderStep = $('folder-loading-step');
+const progress = createProgress({
+  overlay: $('folder-loading'),
+  title: $('folder-loading-title'),
+  step: $('folder-loading-step'),
+  bar: $('folder-loading-bar'),
+});
 function updateRestoreButton() {
   const available = native ? nativeSaved : Boolean(savedFolder);
-  const busy = Boolean(nativeRequest) || !folderLoading.hidden;
+  const busy = Boolean(nativeRequest) || progress.busy;
   ui['choose-dir'].disabled = busy;
   restoreButton.disabled = !available || busy;
   restoreButton.title = savedFolder ? t('shared.restoreTipName', { name: savedFolder.name })
     : available ? t('shared.restoreTipReady') : t('shared.restoreTipEmpty');
 }
-function setFolderLoading(step = '') {
-  folderLoading.hidden = !step;
-  folderStep.textContent = step;
+// 选目录阶段的浮层：文案由 message 对象下发，切语言可重绘。
+function setFolderLoading(step) {
+  if (step) progress.begin(message('web.loadingTitle'), step);
+  else progress.end();
   updateRestoreButton();
 }
-function afterLoadingPaint() {
-  // Allow a paint before indexing many files, without stalling hidden windows.
-  return new Promise((resolve) => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
-    const timer = setTimeout(finish, 100);
-    function finish() {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      resolve();
-    }
-  });
+function beginProgress(title, step) {
+  progress.begin(title, step);
+  updateRestoreButton();
 }
-async function useFolder(readHandle, revision, initialStep = t('web.scanningChampions')) {
+function endProgress() {
+  progress.end();
+  updateRestoreButton();
+}
+async function useFolder(readHandle, revision, initialStep = message('web.scanningChampions')) {
   setFolderLoading(initialStep);
   try {
-    await afterLoadingPaint();
+    await yieldToPaint();
     if (folderRequest !== revision) return false;
-    const handle = readHandle();
-    setFolderLoading(t('web.scanningChampions'));
-    const [{ entries, region, gameData: files }, data] = await Promise.all([scanFolder(handle), readClientInfo(handle)]);
+    const handle = await readHandle();
+    setFolderLoading(message('web.scanningChampions'));
+    const [{ entries, region, gameData: files }, data] = await Promise.all([
+      scanFolder(handle, (count) => progress.step(message('web.scannedFiles'), count, 0)),
+      readClientInfo(handle),
+    ]);
     if (folderRequest !== revision) return false;
     mountCatalog(entries, handle.name, region, files);
     showClientInfo(data);
@@ -445,7 +462,13 @@ async function loadPickedFiles(input, nativeId) {
   if (nativeId !== undefined ? nativeRequest !== nativeId : !input.files.length) return;
   const revision = nativeId ?? ++folderRequest;
   let loaded = false;
-  try { loaded = await useFolder(() => folderFromFiles(input.files), revision, t('web.arrangingFiles')); }
+  try {
+    loaded = await useFolder(
+      () => folderFromFiles(input.files, (done, total) => progress.step(message('web.arrangedFiles'), done, total)),
+      revision,
+      message('web.arrangingFiles'),
+    );
+  }
   catch (e) { if (folderRequest === revision) status(errorMessage(e), true); }
   finally {
     input.value = '';
@@ -525,6 +548,7 @@ function applyLocale(id = getLocale()) {
   applyDom();
   renderStatus();
   renderEmpty();
+  progress.refresh();
   document.title = t('shared.appName');
   applyTheme();
   applyFont();
@@ -544,7 +568,7 @@ if (native) {
       updateRestoreButton();
       if (nativeSaved && folderRequest === 0) requestNative('restore');
     } else if (data.type === 'folder-loading' && data.id === nativeRequest) {
-      setFolderLoading(t('web.readingClientDir'));
+      setFolderLoading(message('web.readingClientDir'));
     } else if (data.type === 'folder-end' && data.id === nativeRequest) {
       nativeSaved = data.saved;
       finishNative();
