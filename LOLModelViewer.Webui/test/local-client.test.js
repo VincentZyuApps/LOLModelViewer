@@ -39,7 +39,7 @@ test('国服目录仅列出基础英雄包，并读取本地语言数据与默�
   const splash = [0xff, 0xd8, 0xff, 0xd9];
   const portraitPath = 'v1/champion-icons/86.png';
   const portrait = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  const root = folderFromFiles([
+  const root = await folderFromFiles([
     file('LoL/Game/DATA/FINAL/Champions/Garen.wad.client'),
     file('LoL/Game/DATA/FINAL/Champions/Garen.zh_CN.wad.client'),
     await wad(`${plugin}/zh_CN-assets.wad`, [[path('zh_cn', 'v1/champion-summary.json'), encode(summary)]]),

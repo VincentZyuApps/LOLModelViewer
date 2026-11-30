@@ -3,7 +3,7 @@ import test from 'node:test';
 import { folderFromFiles } from '../src/core/catalog.js';
 import { readClientInfo } from '../src/core/client-info.js';
 
-function root(files, name = 'LoL') {
+async function root(files, name = 'LoL') {
   return folderFromFiles(Object.entries(files).map(([path, value]) => Object.assign(new Blob([value]), {
     webkitRelativePath: `${name}/${path}`,
   })));
@@ -11,7 +11,7 @@ function root(files, name = 'LoL') {
 const version = (channel) => JSON.stringify({ version: `16.23.1234567+branch.releases-16-23.${channel}` });
 
 test('reads Tencent release and version through a directory file list', async () => {
-  const info = await readClientInfo(root({
+  const info = await readClientInfo(await root({
     'GAME/code-metadata.json': version('code.publictencent'),
     'LeagueClient/system.yaml': 'default_region: TENCENT',
   }));
@@ -26,7 +26,7 @@ test('reads Tencent release and version through a directory file list', async ()
 });
 
 test('identifies international Taiwan installations regardless of Chinese assets', async () => {
-  const info = await readClientInfo(root({
+  const info = await readClientInfo(await root({
     'Game/code-metadata.json': version('code.public'),
     'system.yaml': 'default_region: "TW2" # Taiwan\r\n',
     'Game/DATA/FINAL/Champions/Ahri.zh_cn.wad.client': '',
@@ -36,7 +36,7 @@ test('identifies international Taiwan installations regardless of Chinese assets
 });
 
 test('uses content version as fallback without guessing a region', async () => {
-  const info = await readClientInfo(root({
+  const info = await readClientInfo(await root({
     'code-metadata.json': 'invalid',
     'content-metadata.json': version('content.release'),
   }, 'Game'));
@@ -45,7 +45,7 @@ test('uses content version as fallback without guessing a region', async () => {
 });
 
 test('champion-only directories do not infer a client from localized archives', async () => {
-  const info = await readClientInfo(root({ 'Ahri.zh_cn.wad.client': '' }, 'Champions'));
+  const info = await readClientInfo(await root({ 'Ahri.zh_cn.wad.client': '' }, 'Champions'));
   assert.equal(info.kind, 'unknown');
   assert.equal(info.platform, undefined);
   assert.equal(info.version, undefined);

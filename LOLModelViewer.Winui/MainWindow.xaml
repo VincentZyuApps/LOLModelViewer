@@ -27,29 +27,39 @@
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Image x:Name="Logo" Width="44" Height="44" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="LOL Model Viewer" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="BrandIdle" Text="本地英雄与皮肤预览" FontFamily="{x:Bind UiFont, Mode=OneWay}" Opacity="0.7" FontSize="12" />
-                        <Border x:Name="ClientBadge" Visibility="Collapsed" VerticalAlignment="Center" Padding="6,2" CornerRadius="4"
+                        <TextBlock Text="LOL Model Viewer" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button x:Name="LanguageButton" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" Content="🌐 Language"
+                                MinHeight="24" Padding="6,2" FontSize="12" VerticalAlignment="Center" Click="Language_Click" />
+                        <Button x:Name="AboutButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="关于" IsEnabled="False"
+                                MinHeight="24" Padding="6,2" FontSize="12" VerticalAlignment="Center" Click="About_Click" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="BrandIdle" Text="未选择客户端目录" FontFamily="{x:Bind UiFont, Mode=OneWay}" Opacity="0.7" FontSize="12" VerticalAlignment="Center" />
+                        <Border x:Name="ClientBadge" Visibility="Collapsed" VerticalAlignment="Center" MinHeight="24" Padding="6,2" CornerRadius="4"
                                 Background="{ThemeResource AccentFillColorDefaultBrush}">
-                            <TextBlock x:Name="ClientBadgeText" FontFamily="{x:Bind UiFont, Mode=OneWay}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" />
+                            <TextBlock x:Name="ClientBadgeText" FontFamily="{x:Bind UiFont, Mode=OneWay}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" VerticalAlignment="Center" />
                         </Border>
                         <Button x:Name="ClientInfoButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Visibility="Collapsed" Padding="6,2" FontSize="12"
+                                MinHeight="24" VerticalAlignment="Center" VerticalContentAlignment="Center"
                                 Content="ℹ️ 当前客户端信息" Click="ClientInfo_Click" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <Button x:Name="LanguageButton" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" Content="🌐 Language" Click="Language_Click" />
                 <Button x:Name="FontButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🔤 设计字体" Click="Font_Click" IsEnabled="False" />
                 <Button x:Name="ThemeButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🖥️ 跟随系统" Click="Theme_Click" />
                 <Button x:Name="RestoreButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="↩️ 恢复上次客户端" Click="Restore_Click" IsEnabled="False" />
                 <Button x:Name="ChooseButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="📁 选择客户端目录" Click="Choose_Click" Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" ColumnSpacing="12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+        <Grid Grid.Row="1" ColumnSpacing="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LibraryColumnDef" Width="333"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Margin="0,0,6,0" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <Grid Padding="12" RowSpacing="8">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel>
@@ -62,7 +72,11 @@
                     <TextBlock x:Name="CountText" Grid.Row="4" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="未加载资源包" Opacity="0.7" FontSize="12" />
                 </Grid>
             </Border>
-            <Border Grid.Column="1" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+            <Thumb x:Name="LibrarySplitter" Grid.Column="1" Width="6" Opacity="0.7"
+                   Background="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="3"
+                   AutomationProperties.Name="调整资源库宽度"
+                   DragDelta="LibrarySplitter_DragDelta" />
+            <Border Grid.Column="2" Margin="6,0,0,0" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <Grid RowSpacing="4">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel Padding="12,10,12,0">
@@ -144,6 +158,6 @@
                 </Grid>
             </Border>
         </Grid>
-        <TextBlock x:Name="FooterText" Grid.Row="2" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="本地只读 · 不连接游戏进程 · 不上传或导出素材 · 非 Riot Games / 腾讯官方工具" Opacity="0.65" FontSize="11" TextWrapping="Wrap" />
+        <TextBlock x:Name="FooterText" Grid.Row="2" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="本地只读 · 不连接游戏进程 · 不上传或导出素材 · 与 Riot 和腾讯无关" Opacity="0.65" FontSize="11" TextWrapping="Wrap" />
     </Grid>
 </Window>

@@ -37,7 +37,10 @@ export async function loadSkin(wad, champion, id) {
     const submesh = field(override, 'submesh');
     if (typeof submesh === 'string') overrides.set(submesh.toLowerCase(), override);
   }
+  const base = field(skin, 'texture', 'textureName');
+  const baseMaterial = field(skin, 'material');
   const materialLinks = new Set();
+  if (!isAsset(base) && typeof baseMaterial === 'number' && baseMaterial) materialLinks.add(baseMaterial);
   for (const range of mesh.ranges) {
     const override = overrides.get(range.name.toLowerCase());
     const link = field(override, 'material');
@@ -57,7 +60,7 @@ export async function loadSkin(wad, champion, id) {
     } catch { /* unsupported linked material falls back to the skin diffuse */ }
   }
 
-  const base = field(skin, 'texture', 'textureName');
+  const defaultTexture = isAsset(base) ? base : resolved.get(baseMaterial);
   const textures = [];
   const textureIds = new Map();
   async function textureIndex(ref) {
@@ -88,8 +91,8 @@ export async function loadSkin(wad, champion, id) {
     const linked = resolved.get(materialLink);
     if (!invisible && materialLink && !isAsset(direct) && !isAsset(linked)) warnings.push(`${r.name}：材质未解析，使用默认贴图`);
     const preferred = (isAsset(direct) && direct) || linked;
-    let texture = invisible ? -1 : await textureIndex(preferred || base);
-    if (!invisible && texture < 0 && preferred && preferred !== base) texture = await textureIndex(base);
+    let texture = invisible ? -1 : await textureIndex(preferred || defaultTexture);
+    if (!invisible && texture < 0 && preferred && preferred !== defaultTexture) texture = await textureIndex(defaultTexture);
     parts.push({ ...r, hidden: invisible, texture });
   }
   if (!parts.some((p) => !p.hidden && p.texture >= 0)) warnings.push('没有可用的颜色贴图，可切换白模或线框');

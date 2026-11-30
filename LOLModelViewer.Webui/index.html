@@ -12,9 +12,13 @@
       <div class="brand">
         <img src="./brand/helm-header.png" width="45" height="45" alt="">
         <div>
-          <h1>LOL Model Viewer</h1>
+          <div class="brand-title">
+            <h1>LOL Model Viewer</h1>
+            <button type="button" id="language" class="language" popovertarget="language-menu" title="Language" aria-label="Language">🌐 Language</button>
+            <button type="button" id="about-button" popovertarget="about-menu" data-i18n="shared.about">关于</button>
+          </div>
           <div class="brand-status">
-            <p id="brand-idle" data-i18n="web.brandIdle">本地英雄与皮肤预览</p>
+            <p id="brand-idle">未选择客户端目录</p>
             <span id="client-badge" hidden></span>
             <button id="client-info-button" type="button" popovertarget="client-info" data-i18n="shared.clientInfo" hidden>ℹ️ 当前客户端信息</button>
           </div>
@@ -29,8 +33,16 @@
         <strong id="language-menu-title">Language</strong>
         <div id="language-options" role="group" aria-label="Language"></div>
       </section>
+      <section id="about-menu" popover aria-labelledby="about-title">
+        <strong id="about-title" data-i18n="shared.appName">LOL Model Viewer</strong>
+        <p><span data-i18n="shared.aboutVersion">版本</span> <span id="about-version"></span></p>
+        <p data-i18n="shared.footer"></p>
+        <div class="about-links">
+          <a href="https://github.com/VincentZyuApps/LOLModelViewer" target="_blank" rel="noopener noreferrer" data-i18n="shared.aboutSource">项目源码</a>
+          <a href="https://github.com/VincentZyuApps/LOLModelViewer/issues" target="_blank" rel="noopener noreferrer" data-i18n="shared.aboutFeedback">反馈问题</a>
+        </div>
+      </section>
       <div class="header-actions">
-        <button type="button" id="language" class="language" popovertarget="language-menu" title="Language" aria-label="Language">🌐 Language</button>
         <button type="button" id="font" class="font" data-i18n="shared.fontBrand" data-i18n-attr="title:shared.fontTip" title="在设计字体与系统字体之间切换">🔤 设计字体</button>
         <button type="button" id="theme" class="theme" data-i18n="shared.themeSystem" data-i18n-attr="title:shared.themeTip" title="切换主题">🖥️ 跟随系统</button>
         <button type="button" id="restore-folder" disabled data-i18n="shared.restore" data-i18n-attr="title:shared.restoreTipEmpty" title="尚未记住客户端目录">↩️ 恢复上次客户端</button>
@@ -44,6 +56,7 @@
         <ul id="library" aria-label="可用英雄包" data-i18n-attr="aria-label:web.packsAria"></ul>
         <div id="library-count" class="library-count" data-i18n="web.countNone">未加载资源包</div>
       </aside>
+      <div id="library-resizer" aria-hidden="true"></div>
       <section class="workspace" aria-label="模型工作区" data-i18n-attr="aria-label:web.workspaceAria">
         <header class="model-heading" id="model-heading" hidden>
           <h2 id="model-name"></h2>
@@ -71,8 +84,9 @@
           <div id="folder-loading" class="folder-loading" role="status" aria-atomic="true" hidden>
             <div class="folder-loading-card">
               <span class="folder-loading-ring" aria-hidden="true"></span>
-              <strong data-i18n="web.loadingTitle">正在加载客户端</strong>
+              <strong id="folder-loading-title" data-i18n="web.loadingTitle">正在加载客户端</strong>
               <span id="folder-loading-step"></span>
+              <progress id="folder-loading-bar" hidden></progress>
               <small data-i18n="web.loadingNote">只读取本地文件，首次扫描可能需要一点时间。</small>
             </div>
           </div>
@@ -90,7 +104,7 @@
         </details>
       </section>
     </main>
-    <footer data-i18n="shared.footer">本地只读 · 不连接游戏进程 · 不上传或导出素材 · 非 Riot Games / 腾讯官方工具</footer>
+    <footer data-i18n="shared.footer">本地只读 · 不连接游戏进程 · 不上传或导出素材 · 与 Riot 和腾讯无关</footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -9,6 +9,8 @@ import { decodeTexture } from './core/textures.js';
 import { Viewport } from './viewport.js';
 import { connectNativeUi } from './native-ui.js';
 import { applyDom, applyHtmlLang, errorMessage, formatMessage, getLocale, initLocale, localeIds, localeLabel, LocalizedError, message, persistLocale, setLocale, t } from './i18n.js';
+import { createProgress, yieldToPaint } from './progress.js';
+import { version } from '../package.json';
 
 initLocale();
 applyHtmlLang();
@@ -16,7 +18,7 @@ applyHtmlLang();
 if (window.chrome?.webview) document.documentElement.classList.add('native-shell');
 
 const $ = (id) => document.getElementById(id);
-const ui = Object.fromEntries(['font', 'theme', 'choose-dir', 'restore-folder', 'folder-files', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['font', 'theme', 'choose-dir', 'restore-folder', 'folder-files', 'brand-idle', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
 const info = Object.fromEntries(['model-heading', 'model-name', 'model-skin', 'model-info', 'model-facts', 'model-textures', 'texture-list'].map((id) => [id, $(id)]));
 const aliases = new Map(Object.entries({ Garen: '盖伦', Ahri: '阿狸', Jinx: '金克丝', Ashe: '艾希', Teemo: '提莫', Lux: '拉克丝', Malphite: '墨菲特', Yasuo: '亚索', Kaisa: '卡莎', Ezreal: '伊泽瑞尔', Annie: '安妮', Vayne: '薇恩', LeeSin: '李青', Caitlyn: '凯特琳', Darius: '德莱厄斯' }));
 let metadata = new Map(), englishMetadata = new Map(), gameData = openGameData();
@@ -76,6 +78,13 @@ function status(content, error = false) {
 function renderEmpty() {
   ui['empty-title'].textContent = formatMessage(emptyMessages[0]);
   ui['empty-note'].textContent = formatMessage(emptyMessages[1]);
+}
+// 左上角状态文案：未选择 / 加载中 / 已选择 xxx，与 Sky Model Viewer 的标题状态保持一致。
+let brandBusy = false, brandClient = null;
+function renderBrand() {
+  ui['brand-idle'].textContent = brandBusy ? t('web.brandLoading')
+    : brandClient ? t('web.brandSelected', { name: brandClient })
+    : t('web.brandIdle');
 }
 function empty(title, detail) {
   emptyMessages = [title, detail];
@@ -255,6 +264,7 @@ async function selectChampion(entry) {
   modelHeading(titleFor(entry.name));
   clearModel(message('web.readingPacks'), titleFor(entry.name));
   status(message('web.readingWad', { name: entry.name }));
+  beginProgress(message('web.loadingModels'), message('web.stepReadingPack', { name: entry.name }));
   try {
     item.file = await entry.getFile();
     if (op !== sequence) return;
@@ -278,6 +288,8 @@ async function selectChampion(entry) {
     if (op !== sequence) return;
     ui.skin.replaceChildren(new Option(t('web.noSkins')));
     failed(e);
+  } finally {
+    if (op === sequence) endProgress();
   }
 }
 
@@ -291,17 +303,24 @@ async function selectSkin(id) {
   clearModel(message('web.loadingModels'), () => `${titleFor(name)} · ${formatMessage(labelMessage)}`);
   loadPoster(gameData, skin, op, label).catch(() => {});
   status(message('web.readingSkin', { name, id }));
+  beginProgress(message('web.loadingModels'), message('web.stepParsingSkin'));
   try {
     if (viewportError) throw viewportError;
     const { model } = await invoke(file, name, id);
     if (op !== sequence) return;
+    const total = model.textures.length;
     const textures = [];
-    for (const texture of model.textures) {
+    for (let index = 0; index < total; index++) {
       if (op !== sequence) return;
-      try { textures.push(await decodeTexture(texture.bytes, wasmOriginPath)); }
+      const texture = model.textures[index];
+      // 报进度「解码贴图 i / n · X%」，并在每张之间让出一帧（对策 A 的分片让步）。
+      progress.step(message('web.stepDecodingTextures'), index + 1, total);
+      try { textures.push(await decodeTexture(texture.bytes, wasmOriginPath, yieldToPaint)); }
       catch (e) { textures.push(null); model.warnings.push(`${texture.label}：${e.message}`); }
+      await yieldToPaint();
     }
     if (op !== sequence) return;
+    progress.step(message('web.stepUploading'), total, total);
     applyDefaultViewMode();
     const triangles = viewport.setModel(model, textures);
     ui.empty.hidden = true;
@@ -309,6 +328,7 @@ async function selectSkin(id) {
     showModelInfo(file, version, id, model, textures, triangles);
     status(message('web.modelLoaded'));
   } catch (e) { if (op === sequence) failed(e); }
+  finally { if (op === sequence) endProgress(); }
 }
 
 let folderRequest = 0;
@@ -334,7 +354,8 @@ function showClientInfo(data) {
   clientBadge.dataset.kind = data.kind;
   clientBadge.textContent = badge;
   clientBadge.hidden = clientInfoButton.hidden = false;
-  $('brand-idle').hidden = true;
+  brandClient = data.name;
+  renderBrand();
   $('client-info-rows').replaceChildren(...[[t('web.infoDirName'), data.name], ...rows].flatMap(([key, value]) => [
     Object.assign(document.createElement('dt'), { textContent: key }),
     Object.assign(document.createElement('dd'), { textContent: value }),
@@ -351,40 +372,47 @@ let savedFolder, nativeSaved = false, nativeRequest, nativeInput;
 let saveQueue = Promise.resolve();
 const native = window.chrome?.webview;
 const restoreButton = ui['restore-folder'];
-const folderLoading = $('folder-loading'), folderStep = $('folder-loading-step');
+const progress = createProgress({
+  overlay: $('folder-loading'),
+  title: $('folder-loading-title'),
+  step: $('folder-loading-step'),
+  bar: $('folder-loading-bar'),
+});
 function updateRestoreButton() {
   const available = native ? nativeSaved : Boolean(savedFolder);
-  const busy = Boolean(nativeRequest) || !folderLoading.hidden;
+  const busy = Boolean(nativeRequest) || progress.busy;
   ui['choose-dir'].disabled = busy;
   restoreButton.disabled = !available || busy;
   restoreButton.title = savedFolder ? t('shared.restoreTipName', { name: savedFolder.name })
     : available ? t('shared.restoreTipReady') : t('shared.restoreTipEmpty');
 }
-function setFolderLoading(step = '') {
-  folderLoading.hidden = !step;
-  folderStep.textContent = step;
+// 选目录阶段的浮层：文案由 message 对象下发，切语言可重绘。
+function setFolderLoading(step) {
+  if (step) progress.begin(message('web.loadingTitle'), step);
+  else progress.end();
+  brandBusy = Boolean(step);
+  renderBrand();
   updateRestoreButton();
 }
-function afterLoadingPaint() {
-  // Allow a paint before indexing many files, without stalling hidden windows.
-  return new Promise((resolve) => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
-    const timer = setTimeout(finish, 100);
-    function finish() {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      resolve();
-    }
-  });
+function beginProgress(title, step) {
+  progress.begin(title, step);
+  updateRestoreButton();
 }
-async function useFolder(readHandle, revision, initialStep = t('web.scanningChampions')) {
+function endProgress() {
+  progress.end();
+  updateRestoreButton();
+}
+async function useFolder(readHandle, revision, initialStep = message('web.scanningChampions')) {
   setFolderLoading(initialStep);
   try {
-    await afterLoadingPaint();
+    await yieldToPaint();
     if (folderRequest !== revision) return false;
-    const handle = readHandle();
-    setFolderLoading(t('web.scanningChampions'));
-    const [{ entries, region, gameData: files }, data] = await Promise.all([scanFolder(handle), readClientInfo(handle)]);
+    const handle = await readHandle();
+    setFolderLoading(message('web.scanningChampions'));
+    const [{ entries, region, gameData: files }, data] = await Promise.all([
+      scanFolder(handle, (count) => progress.step(message('web.scannedFiles'), count, 0)),
+      readClientInfo(handle),
+    ]);
     if (folderRequest !== revision) return false;
     mountCatalog(entries, handle.name, region, files);
     showClientInfo(data);
@@ -445,7 +473,13 @@ async function loadPickedFiles(input, nativeId) {
   if (nativeId !== undefined ? nativeRequest !== nativeId : !input.files.length) return;
   const revision = nativeId ?? ++folderRequest;
   let loaded = false;
-  try { loaded = await useFolder(() => folderFromFiles(input.files), revision, t('web.arrangingFiles')); }
+  try {
+    loaded = await useFolder(
+      () => folderFromFiles(input.files, (done, total) => progress.step(message('web.arrangedFiles'), done, total)),
+      revision,
+      message('web.arrangingFiles'),
+    );
+  }
   catch (e) { if (folderRequest === revision) status(errorMessage(e), true); }
   finally {
     input.value = '';
@@ -453,6 +487,25 @@ async function loadPickedFiles(input, nativeId) {
   }
 }
 ui['folder-files'].addEventListener('change', (event) => void loadPickedFiles(event.currentTarget));
+// 拖动只调整当前页面的资源库宽度；窄屏由媒体查询接管。
+const libraryResizer = $('library-resizer');
+const applyLibraryWidth = (value) => document.documentElement.style.setProperty('--library-width', `${Math.max(240, Math.min(560, Math.round(value)))}px`);
+let libraryOrigin = null;
+libraryResizer.addEventListener('pointerdown', (event) => {
+  libraryOrigin = { width: ui.library.getBoundingClientRect().width, x: event.clientX };
+  libraryResizer.setPointerCapture(event.pointerId);
+  libraryResizer.classList.add('dragging');
+});
+libraryResizer.addEventListener('pointermove', (event) => {
+  if (libraryOrigin && libraryResizer.hasPointerCapture(event.pointerId))
+    applyLibraryWidth(libraryOrigin.width + event.clientX - libraryOrigin.x);
+});
+libraryResizer.addEventListener('pointerup', (event) => {
+  if (!libraryOrigin) return;
+  libraryOrigin = null;
+  libraryResizer.releasePointerCapture(event.pointerId);
+  libraryResizer.classList.remove('dragging');
+});
 ui.filter.addEventListener('input', renderCatalog);
 ui.skin.addEventListener('change', () => selectSkin(Number(ui.skin.value)));
 ui.reset.addEventListener('click', () => viewport?.reset());
@@ -508,6 +561,16 @@ ui.font.addEventListener('click', () => {
 });
 applyFont();
 const languageMenu = $('language-menu'), languageOptions = $('language-options');
+$('about-version').textContent = version;
+for (const [button, popup] of [[$('language'), languageMenu], [$('about-button'), $('about-menu')]]) {
+  const position = () => {
+    const rect = button.getBoundingClientRect();
+    popup.style.setProperty('--popup-left', `${rect.left}px`);
+    popup.style.setProperty('--popup-top', `${rect.bottom + 6}px`);
+  };
+  popup.addEventListener('beforetoggle', (event) => { if (event.newState === 'open') position(); });
+  window.addEventListener('resize', () => { if (popup.matches(':popover-open')) position(); });
+}
 function renderLanguageOptions() {
   languageOptions.replaceChildren(...localeIds.map((id) => {
     const option = Object.assign(document.createElement('button'), { type: 'button', textContent: localeLabel(id) });
@@ -525,6 +588,8 @@ function applyLocale(id = getLocale()) {
   applyDom();
   renderStatus();
   renderEmpty();
+  renderBrand();
+  progress.refresh();
   document.title = t('shared.appName');
   applyTheme();
   applyFont();
@@ -544,7 +609,7 @@ if (native) {
       updateRestoreButton();
       if (nativeSaved && folderRequest === 0) requestNative('restore');
     } else if (data.type === 'folder-loading' && data.id === nativeRequest) {
-      setFolderLoading(t('web.readingClientDir'));
+      setFolderLoading(message('web.readingClientDir'));
     } else if (data.type === 'folder-end' && data.id === nativeRequest) {
       nativeSaved = data.saved;
       finishNative();

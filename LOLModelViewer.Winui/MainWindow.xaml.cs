@@ -233,7 +233,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     // 原生壳文案全部来自网页按当前语言下发的 labels，C# 不解析 YAML。
     private void ApplyLabels()
     {
-        BrandIdle.Text = Label("brandIdle");
         ClientInfoButton.Content = Label("clientInfo");
         LibraryEyebrow.Text = Label("library");
         LibraryTitle.Text = Label("champions");
@@ -261,6 +260,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         RestoreButton.Content = Label("restore");
         ChooseButton.Content = Label("chooseDir");
         LanguageButton.Content = Label("langButton");
+        AboutButton.Content = Label("about");
+        AboutButton.IsEnabled = true;
         if (Message.Visibility == Visibility.Visible) Message.Text = Label("starting");
     }
 
@@ -284,7 +285,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 clientInfo = info.Clone();
                 ClientBadgeText.Text = Text(info, "badge");
                 ClientBadge.Visibility = ClientInfoButton.Visibility = Visibility.Visible;
-                BrandIdle.Visibility = Visibility.Collapsed;
             }
             ClientInfoButton.IsEnabled = ChooseButton.IsEnabled && activeFolder is not null;
             ThemeButton.Content = Text(state, "themeLabel");
@@ -299,6 +299,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             SetBilingualText(ModelName, Text(state, "modelName"));
             SetBilingualText(ModelSkin, Text(state, "modelSkin"));
             StatusText.Text = Text(state, "status");
+            BrandIdle.Text = Text(state, "brandStatus");
             StatsText.Text = Text(state, "stats");
             InfoExpander.Visibility = Flag(state, "detailsVisible") ? Visibility.Visible : Visibility.Collapsed;
             FactsText.Text = Text(state, "details");
@@ -338,13 +339,13 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 {
                     var id = Text(champion, "id");
                     var panel = new StackPanel();
-                    var nameText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    var nameText = new TextBlock { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
                     SetBilingualText(nameText, Text(champion, "name"));
                     panel.Children.Add(nameText);
                     var title = Text(champion, "title");
                     if (title.Length > 0)
                     {
-                        var titleText = new TextBlock { FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+                        var titleText = new TextBlock { FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
                         SetBilingualText(titleText, title);
                         panel.Children.Add(titleText);
                     }
@@ -438,6 +439,22 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         flyout.ShowAt(LanguageButton);
     }
 
+    private void About_Click(object sender, RoutedEventArgs e)
+    {
+        const string repository = "https://github.com/VincentZyuApps/LOLModelViewer";
+        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
+        var panel = new StackPanel { Spacing = 8, Width = 300 };
+        panel.Children.Add(WithUiFont(new TextBlock { Text = Title, FontSize = 16 }, TextBlock.FontFamilyProperty, nameof(UiLatinFont)));
+        panel.Children.Add(WithUiFont(new TextBlock { Text = $"{Label("aboutVersion")} {version}", FontSize = 12 }, TextBlock.FontFamilyProperty));
+        panel.Children.Add(WithUiFont(new TextBlock { Text = Label("footer"), FontSize = 12, TextWrapping = TextWrapping.Wrap }, TextBlock.FontFamilyProperty));
+
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        links.Children.Add(WithUiFont(new HyperlinkButton { Content = Label("aboutSource"), NavigateUri = new Uri(repository) }, Control.FontFamilyProperty));
+        links.Children.Add(WithUiFont(new HyperlinkButton { Content = Label("aboutFeedback"), NavigateUri = new Uri(repository + "/issues") }, Control.FontFamilyProperty));
+        panel.Children.Add(links);
+        new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom }.ShowAt(AboutButton);
+    }
+
     private void SetUiTypography(bool brand, bool chinese)
     {
         var fontChanged = brandFont != brand;
@@ -485,6 +502,12 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             block.Inlines.Add(WithUiFont(new Run { Text = i == 0 ? part : $" / {part}" },
                 Run.FontFamilyProperty, hasHan ? nameof(UiCjkFont) : nameof(UiLatinFont)));
         }
+    }
+
+    private void LibrarySplitter_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        var width = Math.Clamp(LibraryColumnDef.Width.Value + e.HorizontalChange, 240, 560);
+        LibraryColumnDef.Width = new GridLength(width);
     }
 
     private void Reset_Click(object sender, RoutedEventArgs e) => Command("reset");
