@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.venv/
+temp/
+*.local
+*.wad.client
+*.wad
+bin/
+obj/
+.vs/
+*.skn
+*.skl
+*.anm
+*.dds
+*.tex
+*.glb
+*.gltf

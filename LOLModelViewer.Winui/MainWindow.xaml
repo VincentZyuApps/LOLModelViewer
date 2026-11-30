@@ -1,0 +1,12 @@
+<Window
+    x:Class="LOLModelViewer.Winui.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="LOL Model Viewer">
+    <Grid>
+        <WebView2 x:Name="Viewer" Loaded="OnViewerLoaded" />
+        <TextBlock x:Name="Message" Margin="24" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="正在启动本地查看器…" />
+    </Grid>
+</Window>
