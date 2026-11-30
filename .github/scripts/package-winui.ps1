@@ -11,7 +11,7 @@ $output = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $publish = Join-Path $output "$name-$([guid]::NewGuid().ToString('N'))"
 $zip = Join-Path $output "$name.zip"
 $setup = Join-Path $output "$name-setup.exe"
-$iscc = (Get-Command $InnoCompiler -CommandType Application -ErrorAction Stop).Source
+$iscc = (Get-Command -Name $InnoCompiler -CommandType Application -TotalCount 1 -ErrorAction Stop).Source
 $installer = Join-Path $PSScriptRoot 'winui-installer.iss'
 
 try {
