@@ -10,6 +10,7 @@ import { Viewport } from './viewport.js';
 import { connectNativeUi } from './native-ui.js';
 import { applyDom, applyHtmlLang, errorMessage, formatMessage, getLocale, initLocale, localeIds, localeLabel, LocalizedError, message, persistLocale, setLocale, t } from './i18n.js';
 import { createProgress, yieldToPaint } from './progress.js';
+import { version } from '../package.json';
 
 initLocale();
 applyHtmlLang();
@@ -17,7 +18,7 @@ applyHtmlLang();
 if (window.chrome?.webview) document.documentElement.classList.add('native-shell');
 
 const $ = (id) => document.getElementById(id);
-const ui = Object.fromEntries(['font', 'theme', 'choose-dir', 'restore-folder', 'folder-files', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['font', 'theme', 'choose-dir', 'restore-folder', 'folder-files', 'brand-idle', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
 const info = Object.fromEntries(['model-heading', 'model-name', 'model-skin', 'model-info', 'model-facts', 'model-textures', 'texture-list'].map((id) => [id, $(id)]));
 const aliases = new Map(Object.entries({ Garen: '盖伦', Ahri: '阿狸', Jinx: '金克丝', Ashe: '艾希', Teemo: '提莫', Lux: '拉克丝', Malphite: '墨菲特', Yasuo: '亚索', Kaisa: '卡莎', Ezreal: '伊泽瑞尔', Annie: '安妮', Vayne: '薇恩', LeeSin: '李青', Caitlyn: '凯特琳', Darius: '德莱厄斯' }));
 let metadata = new Map(), englishMetadata = new Map(), gameData = openGameData();
@@ -77,6 +78,13 @@ function status(content, error = false) {
 function renderEmpty() {
   ui['empty-title'].textContent = formatMessage(emptyMessages[0]);
   ui['empty-note'].textContent = formatMessage(emptyMessages[1]);
+}
+// 左上角状态文案：未选择 / 加载中 / 已选择 xxx，与 Sky Model Viewer 的标题状态保持一致。
+let brandBusy = false, brandClient = null;
+function renderBrand() {
+  ui['brand-idle'].textContent = brandBusy ? t('web.brandLoading')
+    : brandClient ? t('web.brandSelected', { name: brandClient })
+    : t('web.brandIdle');
 }
 function empty(title, detail) {
   emptyMessages = [title, detail];
@@ -346,7 +354,8 @@ function showClientInfo(data) {
   clientBadge.dataset.kind = data.kind;
   clientBadge.textContent = badge;
   clientBadge.hidden = clientInfoButton.hidden = false;
-  $('brand-idle').hidden = true;
+  brandClient = data.name;
+  renderBrand();
   $('client-info-rows').replaceChildren(...[[t('web.infoDirName'), data.name], ...rows].flatMap(([key, value]) => [
     Object.assign(document.createElement('dt'), { textContent: key }),
     Object.assign(document.createElement('dd'), { textContent: value }),
@@ -381,6 +390,8 @@ function updateRestoreButton() {
 function setFolderLoading(step) {
   if (step) progress.begin(message('web.loadingTitle'), step);
   else progress.end();
+  brandBusy = Boolean(step);
+  renderBrand();
   updateRestoreButton();
 }
 function beginProgress(title, step) {
@@ -476,6 +487,25 @@ async function loadPickedFiles(input, nativeId) {
   }
 }
 ui['folder-files'].addEventListener('change', (event) => void loadPickedFiles(event.currentTarget));
+// 拖动只调整当前页面的资源库宽度；窄屏由媒体查询接管。
+const libraryResizer = $('library-resizer');
+const applyLibraryWidth = (value) => document.documentElement.style.setProperty('--library-width', `${Math.max(240, Math.min(560, Math.round(value)))}px`);
+let libraryOrigin = null;
+libraryResizer.addEventListener('pointerdown', (event) => {
+  libraryOrigin = { width: ui.library.getBoundingClientRect().width, x: event.clientX };
+  libraryResizer.setPointerCapture(event.pointerId);
+  libraryResizer.classList.add('dragging');
+});
+libraryResizer.addEventListener('pointermove', (event) => {
+  if (libraryOrigin && libraryResizer.hasPointerCapture(event.pointerId))
+    applyLibraryWidth(libraryOrigin.width + event.clientX - libraryOrigin.x);
+});
+libraryResizer.addEventListener('pointerup', (event) => {
+  if (!libraryOrigin) return;
+  libraryOrigin = null;
+  libraryResizer.releasePointerCapture(event.pointerId);
+  libraryResizer.classList.remove('dragging');
+});
 ui.filter.addEventListener('input', renderCatalog);
 ui.skin.addEventListener('change', () => selectSkin(Number(ui.skin.value)));
 ui.reset.addEventListener('click', () => viewport?.reset());
@@ -531,6 +561,16 @@ ui.font.addEventListener('click', () => {
 });
 applyFont();
 const languageMenu = $('language-menu'), languageOptions = $('language-options');
+$('about-version').textContent = version;
+for (const [button, popup] of [[$('language'), languageMenu], [$('about-button'), $('about-menu')]]) {
+  const position = () => {
+    const rect = button.getBoundingClientRect();
+    popup.style.setProperty('--popup-left', `${rect.left}px`);
+    popup.style.setProperty('--popup-top', `${rect.bottom + 6}px`);
+  };
+  popup.addEventListener('beforetoggle', (event) => { if (event.newState === 'open') position(); });
+  window.addEventListener('resize', () => { if (popup.matches(':popover-open')) position(); });
+}
 function renderLanguageOptions() {
   languageOptions.replaceChildren(...localeIds.map((id) => {
     const option = Object.assign(document.createElement('button'), { type: 'button', textContent: localeLabel(id) });
@@ -548,6 +588,7 @@ function applyLocale(id = getLocale()) {
   applyDom();
   renderStatus();
   renderEmpty();
+  renderBrand();
   progress.refresh();
   document.title = t('shared.appName');
   applyTheme();

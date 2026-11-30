@@ -190,7 +190,9 @@ export class Viewport {
     });
     this.colors = visible.map((part) => {
       const map = this.maps[part.texture];
-      return map ? new T.MeshBasicMaterial({ map, alphaTest: 0.16, side: T.DoubleSide, toneMapped: false })
+      // Alpha channels in Riot diffuses often hold mask/remap data, not opacity;
+      // render the texture pane fully opaque so such models stay intact.
+      return map ? new T.MeshBasicMaterial({ map, side: T.DoubleSide, toneMapped: false })
         : new T.MeshStandardMaterial({ color: 0xb4becd, roughness: 0.88, side: T.DoubleSide });
     });
     this.white = new T.MeshStandardMaterial({ color: 0xdfe6ef, roughness: 0.85, side: T.DoubleSide });

@@ -3,7 +3,6 @@ import { getLocale, t } from './i18n.js';
 // 原生壳不解析 YAML：界面文案由网页按当前语言组织后经消息桥下发。
 function nativeLabels() {
   return {
-    brandIdle: t('web.brandIdle'),
     clientInfo: t('shared.clientInfo'),
     clientInfoTitle: t('shared.clientInfoTitle'),
     library: t('shared.library'),
@@ -31,6 +30,10 @@ function nativeLabels() {
     restore: t('shared.restore'),
     chooseDir: t('shared.chooseDir'),
     langButton: t('shared.langButton'),
+    about: t('shared.about'),
+    aboutVersion: t('shared.aboutVersion'),
+    aboutSource: t('shared.aboutSource'),
+    aboutFeedback: t('shared.aboutFeedback'),
     starting: t('native.starting'),
     selectedDir: t('native.selectedDir'),
     languageMenuTitle: t('native.languageMenuTitle'),
@@ -48,6 +51,7 @@ export function connectNativeUi(native, setViewportOption, getSourceState, apply
     native.postMessage({
       action: 'ui-state',
       source: get('source').textContent,
+      brandStatus: get('brand-idle').textContent,
       ...getSourceState(),
       count: get('library-count').textContent,
       locale: getLocale(),
