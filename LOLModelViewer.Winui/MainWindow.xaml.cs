@@ -1,15 +1,21 @@
+using System.ComponentModel;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Windows.Storage.Pickers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 
 namespace LOLModelViewer.Winui;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, INotifyPropertyChanged
 {
     private const string Host = "lolmodelviewer.local";
     private static readonly Uri Home = new($"https://{Host}/index.html");
@@ -19,6 +25,7 @@ public sealed partial class MainWindow : Window
     private string? savedFolder;
     private string? activeFolder;
     private JsonElement clientInfo;
+    private JsonElement uiLabels;
     private (int Id, string Path)? pendingFolder;
     private bool applyingState;
     private string? championSnapshot;
@@ -27,6 +34,16 @@ public sealed partial class MainWindow : Window
     private readonly HashSet<string> requestedPortraits = [];
     private readonly Dictionary<string, BitmapImage> portraitCache = [];
     private readonly Dictionary<string, Image> portraitTargets = [];
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private bool brandFont = true;
+    private bool chineseUi = true;
+    private static readonly FontFamily LatinFont = new("ms-appx:///Fonts/Cinzel.ttf#Cinzel");
+    private static readonly FontFamily CjkFont = new("ms-appx:///Fonts/NotoSerifSC.ttf#Noto Serif SC");
+    public FontFamily UiLatinFont => brandFont ? LatinFont : FontFamily.XamlAutoFontFamily;
+    public FontFamily UiCjkFont => brandFont ? CjkFont : FontFamily.XamlAutoFontFamily;
+    public FontFamily UiFont => chineseUi ? UiCjkFont : UiLatinFont;
 
     public MainWindow()
     {
@@ -117,6 +134,7 @@ public sealed partial class MainWindow : Window
             }
             if (action == "ready")
             {
+                FontButton.IsEnabled = true;
                 ArrowsSwitch.IsEnabled = InvertHorizontalSwitch.IsEnabled = InvertVerticalSwitch.IsEnabled = true;
                 Post(core, new { type = "folder-state", saved = savedFolder is not null });
                 return;
@@ -142,11 +160,11 @@ public sealed partial class MainWindow : Window
             if (action is not ("pick" or "restore") || pendingFolder is not null) return;
             // 系统对话框必须在 WebView2 消息回调退出后打开。
             if (!DispatcherQueue.TryEnqueue(() => _ = OpenFolderAsync(core, id, action)))
-                EndFolder(core, id, "无法打开目录，请重试。");
+                EndFolder(core, id, "errOpenDir");
         }
         catch (Exception error)
         {
-            if (id > 0) EndFolder(core, id, $"无法处理客户端目录：{DescribeError(error)}");
+            if (id > 0) EndFolder(core, id, "errHandleClient", DescribeError(error));
         }
     }
 
@@ -163,15 +181,15 @@ public sealed partial class MainWindow : Window
             }
             else if (savedFolder is not null)
                 pendingFolder = (id, savedFolder);
-            else { EndFolder(core, id, "尚未记住客户端目录。"); return; }
+            else { EndFolder(core, id, "errNoSaved"); return; }
 
             // WebView2 must show the loading state before the directory input enumerates files.
             Post(core, new { type = "folder-loading", id });
             var root = pendingFolder.Value.Path;
             var validationError = await Task.Run(() => !Directory.Exists(root)
-                ? "客户端目录已不存在，请重新选择。"
+                ? "errMissingDir"
                 : HasChampionFolder(root) ? null
-                : "未找到英雄资源。请选择游戏安装根目录，而不是启动器目录。");
+                : "errNoChampions");
             if (validationError is not null) { EndFolder(core, id, validationError); return; }
             // 让 WebView2 创建本地 File 对象，只使用原生选择器给出的目录，不接收网页传来的路径。
             using var document = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("DOM.getDocument", "{}"));
@@ -183,11 +201,11 @@ public sealed partial class MainWindow : Window
             await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",
                 JsonSerializer.Serialize(new { nodeId, files = new[] { root } }));
             await Task.Delay(TimeSpan.FromSeconds(60));
-            if (pendingFolder?.Id == id) EndFolder(core, id, "读取目录超时，请重新选择客户端目录。");
+            if (pendingFolder?.Id == id) EndFolder(core, id, "errReadTimeout");
         }
         catch (Exception error)
         {
-            EndFolder(core, id, $"无法打开或读取客户端目录：{DescribeError(error)}");
+            EndFolder(core, id, "errReadClient", DescribeError(error));
         }
     }
 
@@ -205,6 +223,45 @@ public sealed partial class MainWindow : Window
         };
         return candidates.Any(path => Directory.Exists(path)
             && Directory.EnumerateFiles(path, "*.wad.client").Any());
+    }
+
+    private string Label(string key) =>
+        uiLabels.ValueKind == JsonValueKind.Object
+            && uiLabels.TryGetProperty(key, out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    // 原生壳文案全部来自网页按当前语言下发的 labels，C# 不解析 YAML。
+    private void ApplyLabels()
+    {
+        BrandIdle.Text = Label("brandIdle");
+        ClientInfoButton.Content = Label("clientInfo");
+        LibraryEyebrow.Text = Label("library");
+        LibraryTitle.Text = Label("champions");
+        FilterBox.PlaceholderText = Label("filterPlaceholder");
+        SkinLabel.Text = Label("skin");
+        AutomationProperties.SetName(ViewModeGroup, Label("viewMode"));
+        ColorButton.Content = Label("modeColor");
+        WhiteButton.Content = Label("modeWhite");
+        WireButton.Content = Label("modeWire");
+        TripleXButton.Content = Label("modeTripleX");
+        TripleYButton.Content = Label("modeTripleY");
+        PosterButton.Content = Label("poster");
+        ResetButton.Content = Label("reset");
+        ArrowsLabel.Text = Label("toggleArrows");
+        ArrowsTip.Text = Label("tipArrows");
+        AutomationProperties.SetName(ArrowsSwitch, Label("toggleArrows"));
+        InvertHorizontalLabel.Text = Label("toggleInvertHorizontal");
+        InvertHorizontalTip.Text = Label("tipInvertHorizontal");
+        AutomationProperties.SetName(InvertHorizontalSwitch, Label("toggleInvertHorizontal"));
+        InvertVerticalLabel.Text = Label("toggleInvertVertical");
+        InvertVerticalTip.Text = Label("tipInvertVertical");
+        AutomationProperties.SetName(InvertVerticalSwitch, Label("toggleInvertVertical"));
+        ModelInfoHeader.Text = Label("modelInfo");
+        FooterText.Text = Label("footer");
+        RestoreButton.Content = Label("restore");
+        ChooseButton.Content = Label("chooseDir");
+        LanguageButton.Content = Label("langButton");
+        if (Message.Visibility == Visibility.Visible) Message.Text = Label("starting");
     }
 
     private void ApplyState(CoreWebView2 core, JsonElement state)
@@ -231,9 +288,16 @@ public sealed partial class MainWindow : Window
             }
             ClientInfoButton.IsEnabled = ChooseButton.IsEnabled && activeFolder is not null;
             ThemeButton.Content = Text(state, "themeLabel");
+            FontButton.Content = Text(state, "fontLabel");
+            SetUiTypography(Text(state, "font") is not "system", Text(state, "locale") != "en-US");
+            if (state.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Object)
+            {
+                uiLabels = labels.Clone();
+                ApplyLabels();
+            }
             Root.RequestedTheme = Text(state, "theme") == "dark" ? ElementTheme.Dark : ElementTheme.Light;
-            ModelName.Text = Text(state, "modelName");
-            ModelSkin.Text = Text(state, "modelSkin");
+            SetBilingualText(ModelName, Text(state, "modelName"));
+            SetBilingualText(ModelSkin, Text(state, "modelSkin"));
             StatusText.Text = Text(state, "status");
             StatsText.Text = Text(state, "stats");
             InfoExpander.Visibility = Flag(state, "detailsVisible") ? Visibility.Visible : Visibility.Collapsed;
@@ -274,9 +338,16 @@ public sealed partial class MainWindow : Window
                 {
                     var id = Text(champion, "id");
                     var panel = new StackPanel();
-                    panel.Children.Add(new TextBlock { Text = Text(champion, "name"), TextWrapping = TextWrapping.Wrap });
+                    var nameText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                    SetBilingualText(nameText, Text(champion, "name"));
+                    panel.Children.Add(nameText);
                     var title = Text(champion, "title");
-                    if (title.Length > 0) panel.Children.Add(new TextBlock { Text = title, FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+                    if (title.Length > 0)
+                    {
+                        var titleText = new TextBlock { FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
+                        SetBilingualText(titleText, title);
+                        panel.Children.Add(titleText);
+                    }
                     var row = new Grid { ColumnSpacing = 8 };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -309,7 +380,7 @@ public sealed partial class MainWindow : Window
                 skinSnapshot = skinsJson;
                 SkinBox.Items.Clear();
                 foreach (var skin in skins.EnumerateArray())
-                    SkinBox.Items.Add(new ComboBoxItem { Tag = Text(skin, "id"), Content = Text(skin, "name") });
+                    SkinBox.Items.Add(WithUiFont(new ComboBoxItem { Tag = Text(skin, "id"), Content = Text(skin, "name") }, Control.FontFamilyProperty));
             }
             var selectedSkin = Text(state, "skin");
             SkinBox.SelectedItem = SkinBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == selectedSkin);
@@ -345,6 +416,77 @@ public sealed partial class MainWindow : Window
     private void Choose_Click(object sender, RoutedEventArgs e) => Command("pick");
     private void Restore_Click(object sender, RoutedEventArgs e) => Command("restore");
     private void Theme_Click(object sender, RoutedEventArgs e) => Command("theme");
+    private void Font_Click(object sender, RoutedEventArgs e) => Command("font");
+
+    private void Language_Click(object sender, RoutedEventArgs e)
+    {
+        // 语言名用其本族写法固定展示，与网页端菜单保持一致。
+        var panel = new StackPanel { Spacing = 2, Width = 160 };
+        var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom };
+        foreach (var (locale, label) in new[] { ("zh-CN", "简体中文"), ("en-US", "English"), ("zh-TW", "繁體中文") })
+        {
+            var button = WithUiFont(new Button
+            {
+                Content = label,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            }, Control.FontFamilyProperty, locale == "en-US" ? nameof(UiLatinFont) : nameof(UiCjkFont));
+            var value = locale;
+            button.Click += (_, _) => { Command("language", value); flyout.Hide(); };
+            panel.Children.Add(button);
+        }
+        flyout.ShowAt(LanguageButton);
+    }
+
+    private void SetUiTypography(bool brand, bool chinese)
+    {
+        var fontChanged = brandFont != brand;
+        var localeChanged = chineseUi != chinese;
+        brandFont = brand;
+        chineseUi = chinese;
+        if (fontChanged)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UiLatinFont)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UiCjkFont)));
+        }
+        if (fontChanged || localeChanged)
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UiFont)));
+    }
+
+    private T WithUiFont<T>(T element, DependencyProperty property, string font = nameof(UiFont)) where T : DependencyObject
+    {
+        BindingOperations.SetBinding(element, property, new Binding
+        {
+            Source = this,
+            Path = new PropertyPath(font),
+            Mode = BindingMode.OneWay,
+        });
+        return element;
+    }
+
+    private void SetBilingualText(TextBlock block, string text)
+    {
+        if (block.Text == text) return;
+        block.Inlines.Clear();
+        // 中英分别指定字体，避免 WinUI 把缺字交给系统默认字体。
+        var parts = text.Split(" / ");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            var hasHan = false;
+            foreach (var rune in part.EnumerateRunes())
+            {
+                if (rune.Value is >= 0x3400 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x323AF)
+                {
+                    hasHan = true;
+                    break;
+                }
+            }
+            block.Inlines.Add(WithUiFont(new Run { Text = i == 0 ? part : $" / {part}" },
+                Run.FontFamilyProperty, hasHan ? nameof(UiCjkFont) : nameof(UiLatinFont)));
+        }
+    }
+
     private void Reset_Click(object sender, RoutedEventArgs e) => Command("reset");
     private void Poster_Click(object sender, RoutedEventArgs e) => Command("poster");
 
@@ -352,8 +494,8 @@ public sealed partial class MainWindow : Window
     {
         if (activeFolder is null || !clientInfo.TryGetProperty("rows", out var rows)) return;
         var panel = new StackPanel { Spacing = 8, Width = 320 };
-        panel.Children.Add(new TextBlock { Text = "当前客户端信息", FontSize = 16 });
-        AddRow("所选目录", activeFolder);
+        panel.Children.Add(WithUiFont(new TextBlock { Text = Label("clientInfoTitle"), FontSize = 16 }, TextBlock.FontFamilyProperty));
+        AddRow(Label("selectedDir"), activeFolder);
         foreach (var row in rows.EnumerateArray())
             AddRow(row[0].GetString() ?? "", row[1].GetString() ?? "");
         new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom }.ShowAt(ClientInfoButton);
@@ -363,8 +505,8 @@ public sealed partial class MainWindow : Window
             var row = new Grid { ColumnSpacing = 10 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(new TextBlock { Text = label, Opacity = 0.7, FontSize = 12 });
-            var text = new TextBlock { Text = value, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+            row.Children.Add(WithUiFont(new TextBlock { Text = label, Opacity = 0.7, FontSize = 12 }, TextBlock.FontFamilyProperty));
+            var text = WithUiFont(new TextBlock { Text = value, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, FontSize = 12 }, TextBlock.FontFamilyProperty);
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
             panel.Children.Add(row);
@@ -392,10 +534,10 @@ public sealed partial class MainWindow : Window
         if (!applyingState && SkinBox.SelectedItem is ComboBoxItem item && SkinBox.IsEnabled) Command("skin", (string)item.Tag);
     }
 
-    private void EndFolder(CoreWebView2 core, int id, string? error = null)
+    private void EndFolder(CoreWebView2 core, int id, string? errorKey = null, string? errorDetail = null)
     {
         if (pendingFolder?.Id == id) pendingFolder = null;
-        Post(core, new { type = "folder-end", id, saved = savedFolder is not null, error });
+        Post(core, new { type = "folder-end", id, saved = savedFolder is not null, error = errorKey, detail = errorDetail });
     }
 
     private static void Post(CoreWebView2 core, object message) =>

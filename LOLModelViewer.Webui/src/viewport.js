@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { LocalizedError, t } from './i18n.js';
 
 const comparisonModes = ['white', 'color', 'wire'];
 const compares = (mode) => mode === 'triple-x' || mode === 'triple-y';
@@ -66,7 +67,7 @@ export class Viewport {
     this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.outputColorSpace = T.SRGBColorSpace;
-    this.renderer.domElement.setAttribute('aria-label', '模型画布');
+    this.renderer.domElement.setAttribute('aria-label', t('web.canvasAria'));
     element.append(this.renderer.domElement);
     this.controls = new ViewportOrbitControls(this.camera, this.renderer.domElement);
     configureViewportMouse(this.controls, this.renderer.domElement);
@@ -94,6 +95,10 @@ export class Viewport {
   updatePanels() {
     this.panels = this.width && this.height ? previewPanels(this.width, this.height, this.mode) : [];
     if (this.panels.length) this.project(this.panels[0]);
+  }
+
+  refreshLabel() {
+    this.renderer.domElement.setAttribute('aria-label', t('web.canvasAria'));
   }
 
   project(panel) {
@@ -162,7 +167,7 @@ export class Viewport {
     geometry.setIndex(new T.BufferAttribute(model.indices, 1));
     const box = new T.Box3(), point = new T.Vector3();
     const visible = model.parts.filter((p) => !p.hidden && p.indexCount > 0);
-    if (!visible.length) { geometry.dispose(); throw new Error('模型没有可见子网格'); }
+    if (!visible.length) { geometry.dispose(); throw new LocalizedError('web.noVisibleSubmesh'); }
     for (const [i, part] of visible.entries()) {
       geometry.addGroup(part.indexStart, part.indexCount, i);
       for (let j = part.indexStart; j < part.indexStart + part.indexCount; j++) {

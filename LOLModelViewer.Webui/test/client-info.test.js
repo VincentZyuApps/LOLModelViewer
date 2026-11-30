@@ -16,10 +16,13 @@ test('reads Tencent release and version through a directory file list', async ()
     'LeagueClient/system.yaml': 'default_region: TENCENT',
   }));
   assert.equal(info.kind, 'cn');
-  assert.deepEqual(info.rows, [
-    ['服务区', '国服'], ['平台', 'TENCENT'], ['游戏版本', '16.23'], ['构建号', '1234567'],
-    ['分支', 'releases-16-23'], ['发布渠道', 'code.publictencent'], ['版本来源', 'Game/code-metadata.json'],
-  ]);
+  assert.deepEqual({
+    platform: info.platform, version: info.version, build: info.build,
+    branch: info.branch, channel: info.channel, source: info.source,
+  }, {
+    platform: 'TENCENT', version: '16.23', build: '1234567',
+    branch: 'releases-16-23', channel: 'code.publictencent', source: 'Game/code-metadata.json',
+  });
 });
 
 test('identifies international Taiwan installations regardless of Chinese assets', async () => {
@@ -29,7 +32,7 @@ test('identifies international Taiwan installations regardless of Chinese assets
     'Game/DATA/FINAL/Champions/Ahri.zh_cn.wad.client': '',
   }));
   assert.equal(info.kind, 'global');
-  assert.ok(info.rows.some(([key, value]) => key === '平台' && value === 'TW2'));
+  assert.equal(info.platform, 'TW2');
 });
 
 test('uses content version as fallback without guessing a region', async () => {
@@ -38,11 +41,12 @@ test('uses content version as fallback without guessing a region', async () => {
     'content-metadata.json': version('content.release'),
   }, 'Game'));
   assert.equal(info.kind, 'unknown');
-  assert.ok(info.rows.some(([key, value]) => key === '游戏版本' && value === '16.23'));
+  assert.equal(info.version, '16.23');
 });
 
 test('champion-only directories do not infer a client from localized archives', async () => {
   const info = await readClientInfo(root({ 'Ahri.zh_cn.wad.client': '' }, 'Champions'));
   assert.equal(info.kind, 'unknown');
-  assert.deepEqual(info.rows, [['服务区', '服务区未知'], ['游戏版本', '未检测到']]);
+  assert.equal(info.platform, undefined);
+  assert.equal(info.version, undefined);
 });

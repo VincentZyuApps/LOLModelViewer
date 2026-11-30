@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
+import ViteYaml from '@modyfi/vite-plugin-yaml';
 
 const directory = new URL('./node_modules/texture2ddecoder-wasm/wasm/', import.meta.url);
 const decoderAssets = new Map([
@@ -27,7 +28,7 @@ function localDecoderAssets() {
 
 export default defineConfig({
   base: './',
-  plugins: [localDecoderAssets()],
+  plugins: [localDecoderAssets(), ViteYaml()],
   server: { host: '127.0.0.1', port: 20091, strictPort: true },
   preview: { host: '127.0.0.1', port: 20091, strictPort: true },
 });

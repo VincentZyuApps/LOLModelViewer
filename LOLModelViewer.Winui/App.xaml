@@ -8,11 +8,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <controls:XamlControlsResources />
             </ResourceDictionary.MergedDictionaries>
-            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Fonts/Cinzel.ttf#Cinzel, ms-appx:///Fonts/NotoSerifSC.ttf#Noto Serif SC</FontFamily>
-            <FontFamily x:Key="TextControlThemeFontFamily">ms-appx:///Fonts/Cinzel.ttf#Cinzel, ms-appx:///Fonts/NotoSerifSC.ttf#Noto Serif SC</FontFamily>
-            <Style TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{StaticResource ContentControlThemeFontFamily}" />
-            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

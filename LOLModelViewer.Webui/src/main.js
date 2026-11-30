@@ -8,11 +8,15 @@ import { authorizeFolder, readSavedFolder, saveFolder } from './core/saved-folde
 import { decodeTexture } from './core/textures.js';
 import { Viewport } from './viewport.js';
 import { connectNativeUi } from './native-ui.js';
+import { applyDom, applyHtmlLang, errorMessage, formatMessage, getLocale, initLocale, localeIds, localeLabel, LocalizedError, message, persistLocale, setLocale, t } from './i18n.js';
+
+initLocale();
+applyHtmlLang();
 
 if (window.chrome?.webview) document.documentElement.classList.add('native-shell');
 
 const $ = (id) => document.getElementById(id);
-const ui = Object.fromEntries(['theme', 'choose-dir', 'restore-folder', 'folder-files', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['font', 'theme', 'choose-dir', 'restore-folder', 'folder-files', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
 const info = Object.fromEntries(['model-heading', 'model-name', 'model-skin', 'model-info', 'model-facts', 'model-textures', 'texture-list'].map((id) => [id, $(id)]));
 const aliases = new Map(Object.entries({ Garen: '盖伦', Ahri: '阿狸', Jinx: '金克丝', Ashe: '艾希', Teemo: '提莫', Lux: '拉克丝', Malphite: '墨菲特', Yasuo: '亚索', Kaisa: '卡莎', Ezreal: '伊泽瑞尔', Annie: '安妮', Vayne: '薇恩', LeeSin: '李青', Caitlyn: '凯特琳', Darius: '德莱厄斯' }));
 let metadata = new Map(), englishMetadata = new Map(), gameData = openGameData();
@@ -28,9 +32,15 @@ const narrowScreen = matchMedia('(max-width: 760px)');
 let manualViewMode = false;
 let viewport, viewportError;
 try { viewport = new Viewport($('viewport')); }
-catch { viewportError = '浏览器无法启动 WebGL 2。请在 Edge 或 Chrome 中启用图形加速后重试。'; }
+catch { viewportError = new LocalizedError('web.errWebgl'); }
 
 let catalog = [], current = null, source = 0, sequence = 0, request = 0, pending;
+let sourceInfo;
+const sourceLabel = () => {
+  if (!sourceInfo) return t('web.sourceNone');
+  const region = sourceInfo.region ? t(sourceInfo.region === 'simplified' ? 'web.scriptSimplified' : 'web.scriptTraditional') : '';
+  return `${sourceInfo.name}${region ? ` · ${region}` : ''}`;
+};
 let posterUrl;
 function showPoster(show) {
   ui.poster.hidden = !show;
@@ -48,19 +58,29 @@ async function loadPoster(data, skin, op, label) {
   const blob = await data.splash(skin);
   if (!blob || op !== sequence) return;
   posterUrl = URL.createObjectURL(blob);
-  ui['poster-image'].alt = `${label}原画`;
+  ui['poster-image'].alt = t('web.posterAlt', { label });
   ui['poster-image'].src = posterUrl;
   ui['poster-toggle'].disabled = false;
 }
 ui['poster-toggle'].addEventListener('click', () => showPoster(ui.poster.hidden));
-function status(message, error = false) {
-  ui.status.textContent = message;
+let statusMessage = message(window.chrome?.webview ? 'native.statusIdle' : 'web.statusIdle');
+let emptyMessages = [message('web.emptyTitle'), message('web.emptyNote')];
+function renderStatus() {
+  ui.status.textContent = formatMessage(statusMessage);
+}
+function status(content, error = false) {
+  statusMessage = content;
+  renderStatus();
   ui.status.dataset.error = String(error);
 }
+function renderEmpty() {
+  ui['empty-title'].textContent = formatMessage(emptyMessages[0]);
+  ui['empty-note'].textContent = formatMessage(emptyMessages[1]);
+}
 function empty(title, detail) {
+  emptyMessages = [title, detail];
   ui.empty.hidden = false;
-  ui['empty-title'].textContent = title;
-  ui['empty-note'].textContent = detail;
+  renderEmpty();
 }
 function modelHeading(name, skin = '') {
   info['model-heading'].hidden = !name;
@@ -72,13 +92,14 @@ function modelHeading(name, skin = '') {
 }
 function showModelInfo(file, version, id, model, textures, triangles) {
   const number = (value) => value.toLocaleString();
-  const counts = `${number(model.position.length / 3)} 顶点 · ${number(triangles)} 三角面`;
+  const visible = model.parts.filter((part) => !part.hidden && part.indexCount > 0).length;
+  const counts = t('web.statsShapes', { vertices: number(model.position.length / 3), triangles: number(triangles) });
   const ready = textures.filter(Boolean).length;
   const fields = [
-    ['资源包', file.name], ['WAD 版本', version], ['皮肤编号', `skin${id}`],
-    ['SKN 版本', model.sknVersion], ['网格大小', `${number(model.meshSize)} 字节`],
-    ['可见子网格', `${model.parts.filter((part) => !part.hidden && part.indexCount > 0).length} / ${model.parts.length}`],
-    ['皮肤配置', model.configPath], ['网格引用', model.meshLabel],
+    [t('web.factPack'), file.name], [t('web.factWadVersion'), version], [t('web.factSkinId'), `skin${id}`],
+    [t('web.factSknVersion'), model.sknVersion], [t('web.factMeshSize'), t('web.bytes', { value: number(model.meshSize) })],
+    [t('web.factSubMeshes'), `${visible} / ${model.parts.length}`],
+    [t('web.factSkinConfig'), model.configPath], [t('web.factMeshRef'), model.meshLabel],
   ];
   const item = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
   info['model-facts'].replaceChildren(...fields.map(([label, value]) => {
@@ -89,11 +110,12 @@ function showModelInfo(file, version, id, model, textures, triangles) {
   info['model-textures'].hidden = !model.textures.length;
   info['texture-list'].replaceChildren(...model.textures.map(({ label }, i) => {
     const texture = textures[i];
-    return item('li', `${label} · ${texture ? `${texture.width} × ${texture.height}` : '未解码'}`);
+    return item('li', `${label} · ${texture ? `${texture.width} × ${texture.height}` : t('web.undecoded')}`);
   }));
   ui.warnings.hidden = !model.warnings.length;
   ui['warning-list'].replaceChildren(...model.warnings.map((message) => item('li', message)));
-  ui.stats.textContent = `${counts} · ${ready ? `${ready} 张贴图` : '无可用贴图'}${model.warnings.length ? ` · ${model.warnings.length} 项提示` : ''}`;
+  const notes = model.warnings.length ? ` · ${t('web.statsWarnings', { count: model.warnings.length })}` : '';
+  ui.stats.textContent = `${counts} · ${ready ? t('web.statsTextures', { count: ready }) : t('web.statsNoTextures')}${notes}`;
   info['model-info'].hidden = false;
 }
 function clearModel(title, note) {
@@ -104,8 +126,8 @@ function clearModel(title, note) {
   empty(title, note);
 }
 function failed(error) {
-  const detail = error instanceof Error ? error.message : String(error);
-  clearModel('无法显示此模型', detail);
+  const detail = errorMessage(error);
+  clearModel(message('web.cannotShow'), detail);
   status(detail, true);
 }
 function invoke(file, champion, skin) {
@@ -122,7 +144,7 @@ worker.onmessage = ({ data }) => {
   if (data.error) reject(new Error(data.error)); else resolve(data);
 };
 worker.onerror = () => {
-  if (pending) { pending.reject(new Error('后台模型读取器异常')); pending = undefined; }
+  if (pending) { pending.reject(new LocalizedError('web.workerError')); pending = undefined; }
 };
 
 const portraitReads = new Map(), portraitUrls = new Map();
@@ -180,10 +202,10 @@ function renderCatalog() {
   });
   ui.library.replaceChildren(...items);
   if (!native) portraits.forEach((portrait) => portraitObserver.observe(portrait));
-  ui['library-count'].textContent = `${entries.length} / ${catalog.length} 个基础包`;
+  ui['library-count'].textContent = t('web.packsCount', { shown: entries.length, total: catalog.length });
 }
 
-function mountCatalog(entries, label, files) {
+function mountCatalog(entries, name, region, files) {
   const revision = ++source;
   for (const url of portraitUrls.values()) URL.revokeObjectURL(url);
   portraitUrls.clear();
@@ -195,17 +217,18 @@ function mountCatalog(entries, label, files) {
   englishMetadata = new Map();
   gameData = openGameData(files);
   clearPoster();
-  ui.source.textContent = label;
+  sourceInfo = { name, region };
+  ui.source.textContent = sourceLabel();
   ui.filter.disabled = false;
   ui.filter.value = '';
   renderCatalog();
   // Keep the directory scan cheap: open only one WAD after user chooses a hero.
   ui.skin.disabled = true;
   ui.skin.removeAttribute('title');
-  ui.skin.replaceChildren(new Option('请先选择英雄'));
+  ui.skin.replaceChildren(new Option(t('web.skinFirst')));
   modelHeading('');
-  clearModel('从左侧选择英雄', '点击英雄后读取默认造型，再从上方切换皮肤。');
-  status(`已找到 ${entries.length} 个基础包，未读取模型内容`);
+  clearModel(message('web.pickChampion'), message('web.pickChampionNote'));
+  status(message('web.foundPacks', { count: entries.length }));
   const summaryPath = 'v1/champion-summary.json';
   summaryReady = Promise.all([
     gameData.jsonEntry(summaryPath, ['zh_cn', 'zh_tw']).catch(() => null),
@@ -228,10 +251,10 @@ async function selectChampion(entry) {
   ui.skin.disabled = true;
   ui.skin.removeAttribute('title');
   clearPoster();
-  ui.skin.replaceChildren(new Option('读取皮肤目录…'));
+  ui.skin.replaceChildren(new Option(t('web.readingSkins')));
   modelHeading(titleFor(entry.name));
-  clearModel('正在读取英雄包', titleFor(entry.name));
-  status(`正在读取 ${entry.name} 的 WAD 目录…`);
+  clearModel(message('web.readingPacks'), titleFor(entry.name));
+  status(message('web.readingWad', { name: entry.name }));
   try {
     item.file = await entry.getFile();
     if (op !== sequence) return;
@@ -245,7 +268,7 @@ async function selectChampion(entry) {
     });
     const [{ skins, version }, [champion, englishChampion]] = await Promise.all([invoke(item.file, item.name), details]);
     if (op !== sequence) return;
-    if (!skins.length) throw new Error('此资源包未找到常规皮肤配置，可能是其他游戏单位或尚不支持。');
+    if (!skins.length) throw new LocalizedError('web.noSkinConfig');
     item.version = version;
     item.skins = new Map(skinOptions(champion, skins, englishChampion).map((skin) => [skin.id, skin]));
     ui.skin.replaceChildren(...[...item.skins.values()].map(({ id, label }) => new Option(label, String(id))));
@@ -253,7 +276,7 @@ async function selectChampion(entry) {
     await selectSkin(skins[0]);
   } catch (e) {
     if (op !== sequence) return;
-    ui.skin.replaceChildren(new Option('无可用皮肤'));
+    ui.skin.replaceChildren(new Option(t('web.noSkins')));
     failed(e);
   }
 }
@@ -261,15 +284,15 @@ async function selectChampion(entry) {
 async function selectSkin(id) {
   if (!current?.file) return;
   const op = ++sequence, { file, name, version, skins } = current;
-  const { label, skin } = skins.get(id);
+  const { label, labelMessage, skin } = skins.get(id);
   ui.skin.title = label;
   clearPoster();
   modelHeading(titleFor(name), label);
-  clearModel('正在加载模型', `${titleFor(name)} · ${label}`);
+  clearModel(message('web.loadingModels'), () => `${titleFor(name)} · ${formatMessage(labelMessage)}`);
   loadPoster(gameData, skin, op, label).catch(() => {});
-  status(`正在读取 ${name} / skin${id}…`);
+  status(message('web.readingSkin', { name, id }));
   try {
-    if (viewportError) throw new Error(viewportError);
+    if (viewportError) throw viewportError;
     const { model } = await invoke(file, name, id);
     if (op !== sequence) return;
     const textures = [];
@@ -284,21 +307,35 @@ async function selectSkin(id) {
     ui.empty.hidden = true;
     ui.reset.disabled = false;
     showModelInfo(file, version, id, model, textures, triangles);
-    status('模型已加载');
+    status(message('web.modelLoaded'));
   } catch (e) { if (op === sequence) failed(e); }
 }
 
 let folderRequest = 0;
-let clientInfo;
+let clientInfo, clientInfoRaw;
 const clientBadge = $('client-badge'), clientInfoButton = $('client-info-button'), clientPopup = $('client-info');
-function showClientInfo(info) {
-  clientInfo = info;
-  clientBadge.dataset.kind = info.kind;
-  clientBadge.textContent = info.badge;
+const badgeKeys = { cn: 'web.badgeCn', global: 'web.badgeGlobal', unknown: 'web.badgeUnknown' };
+const regionKeys = { cn: 'web.regionCn', global: 'web.regionGlobal' };
+// 组织成两端都能直接展示的结构：徽标 + 已本地化的键值行。
+function showClientInfo(data) {
+  clientInfoRaw = data;
+  const badge = t(badgeKeys[data.kind] ?? 'web.badgeUnknown');
+  const region = regionKeys[data.kind] ? t(regionKeys[data.kind]) : null;
+  const rows = [
+    [t('web.infoRegion'), region],
+    [t('web.infoPlatform'), data.platform],
+    [t('web.infoVersion'), data.version],
+    [t('web.infoBuild'), data.build],
+    [t('web.infoBranch'), data.branch],
+    [t('web.infoChannel'), data.channel],
+    [t('web.infoSource'), data.source],
+  ].filter(([, value]) => value != null && value !== '');
+  clientInfo = { kind: data.kind, badge, rows };
+  clientBadge.dataset.kind = data.kind;
+  clientBadge.textContent = badge;
   clientBadge.hidden = clientInfoButton.hidden = false;
   $('brand-idle').hidden = true;
-  const rows = [['目录名称', info.name], ...info.rows];
-  $('client-info-rows').replaceChildren(...rows.flatMap(([key, value]) => [
+  $('client-info-rows').replaceChildren(...[[t('web.infoDirName'), data.name], ...rows].flatMap(([key, value]) => [
     Object.assign(document.createElement('dt'), { textContent: key }),
     Object.assign(document.createElement('dd'), { textContent: value }),
   ]));
@@ -320,7 +357,8 @@ function updateRestoreButton() {
   const busy = Boolean(nativeRequest) || !folderLoading.hidden;
   ui['choose-dir'].disabled = busy;
   restoreButton.disabled = !available || busy;
-  restoreButton.title = savedFolder ? `恢复 ${savedFolder.name}` : available ? '恢复上次成功加载的目录' : '尚未记住客户端目录';
+  restoreButton.title = savedFolder ? t('shared.restoreTipName', { name: savedFolder.name })
+    : available ? t('shared.restoreTipReady') : t('shared.restoreTipEmpty');
 }
 function setFolderLoading(step = '') {
   folderLoading.hidden = !step;
@@ -339,17 +377,17 @@ function afterLoadingPaint() {
     }
   });
 }
-async function useFolder(readHandle, revision, initialStep = '正在扫描英雄资源…') {
+async function useFolder(readHandle, revision, initialStep = t('web.scanningChampions')) {
   setFolderLoading(initialStep);
   try {
     await afterLoadingPaint();
     if (folderRequest !== revision) return false;
     const handle = readHandle();
-    setFolderLoading('正在扫描英雄资源…');
-    const [{ entries, region, gameData: files }, info] = await Promise.all([scanFolder(handle), readClientInfo(handle)]);
+    setFolderLoading(t('web.scanningChampions'));
+    const [{ entries, region, gameData: files }, data] = await Promise.all([scanFolder(handle), readClientInfo(handle)]);
     if (folderRequest !== revision) return false;
-    mountCatalog(entries, `${handle.name}${region ? ` · ${region}` : ''}`, files);
-    showClientInfo(info);
+    mountCatalog(entries, handle.name, region, files);
+    showClientInfo(data);
     return true;
   } finally {
     if (folderRequest === revision && !native) setFolderLoading();
@@ -361,14 +399,12 @@ async function restoreWeb(interactive) {
   const revision = ++folderRequest;
   try {
     if (!await authorizeFolder(handle, interactive)) {
-      if (revision === folderRequest) status(interactive
-        ? '未获得目录读取权限，请重试或重新选择客户端目录。'
-        : '已记住上次的目录，点击「恢复上次客户端」重新授权。', interactive);
+      if (revision === folderRequest) status(message(interactive ? 'web.restoreDenied' : 'web.restoreHint'), interactive);
       return;
     }
     if (revision === folderRequest) await useFolder(() => handle, revision);
   } catch (e) {
-    if (revision === folderRequest) status(`无法恢复上次的客户端，请重新选择目录。${e.message}`, true);
+    if (revision === folderRequest) status(() => `${t('web.restoreFailed')} ${formatMessage(errorMessage(e))}`, true);
   }
 }
 function finishNative() {
@@ -400,17 +436,17 @@ ui['choose-dir'].addEventListener('click', async () => {
       savedFolder = handle;
       updateRestoreButton();
       saveQueue = saveQueue.then(() => saveFolder(handle)).catch(() => {
-        if (folderRequest === revision && !current) status('已加载客户端，但浏览器未能保存目录供下次恢复。', true);
+        if (folderRequest === revision && !current) status(message('web.saveFailed'), true);
       });
     }
-  } catch (e) { if (folderRequest === revision && e.name !== 'AbortError') status(e.message, true); }
+  } catch (e) { if (folderRequest === revision && e.name !== 'AbortError') status(errorMessage(e), true); }
 });
 async function loadPickedFiles(input, nativeId) {
   if (nativeId !== undefined ? nativeRequest !== nativeId : !input.files.length) return;
   const revision = nativeId ?? ++folderRequest;
   let loaded = false;
-  try { loaded = await useFolder(() => folderFromFiles(input.files), revision, '正在整理本地文件…'); }
-  catch (e) { if (folderRequest === revision) status(e.message, true); }
+  try { loaded = await useFolder(() => folderFromFiles(input.files), revision, t('web.arrangingFiles')); }
+  catch (e) { if (folderRequest === revision) status(errorMessage(e), true); }
   finally {
     input.value = '';
     if (nativeId !== undefined && nativeRequest === nativeId) native.postMessage({ action: 'result', id: revision, loaded });
@@ -440,14 +476,14 @@ ui['view-modes'].addEventListener('click', (e) => {
   setViewMode(button.dataset.mode);
 });
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-const themeLabels = { system: '🖥️ 跟随系统', light: '☀️ 浅色模式', dark: '🌙 深色模式' };
+const themeLabels = { system: 'shared.themeSystem', light: 'shared.themeLight', dark: 'shared.themeDark' };
 let themeMode = 'system';
 try { themeMode = localStorage.getItem('lol-viewer-theme') ?? 'system'; } catch { /* optional */ }
 if (!(themeMode in themeLabels)) themeMode = 'system';
 const applyTheme = () => {
   const dark = themeMode === 'dark' || (themeMode === 'system' && systemTheme.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  ui.theme.textContent = themeLabels[themeMode];
+  ui.theme.textContent = t(themeLabels[themeMode]);
   viewport?.setTheme(dark);
 };
 ui.theme.addEventListener('click', () => {
@@ -457,20 +493,63 @@ ui.theme.addEventListener('click', () => {
 });
 systemTheme.addEventListener('change', () => { if (themeMode === 'system') applyTheme(); });
 applyTheme();
-if (viewportError) status(viewportError, true);
+const fontLabels = { brand: 'shared.fontBrand', system: 'shared.fontSystem' };
+let fontMode = 'brand';
+try { fontMode = localStorage.getItem('lol-viewer-font') ?? 'brand'; } catch { /* optional */ }
+if (!(fontMode in fontLabels)) fontMode = 'brand';
+const applyFont = () => {
+  document.documentElement.dataset.font = fontMode;
+  ui.font.textContent = t(fontLabels[fontMode]);
+};
+ui.font.addEventListener('click', () => {
+  fontMode = fontMode === 'brand' ? 'system' : 'brand';
+  applyFont();
+  try { localStorage.setItem('lol-viewer-font', fontMode); } catch { /* optional */ }
+});
+applyFont();
+const languageMenu = $('language-menu'), languageOptions = $('language-options');
+function renderLanguageOptions() {
+  languageOptions.replaceChildren(...localeIds.map((id) => {
+    const option = Object.assign(document.createElement('button'), { type: 'button', textContent: localeLabel(id) });
+    option.dataset.locale = id;
+    option.setAttribute('aria-pressed', String(id === getLocale()));
+    option.addEventListener('click', () => { languageMenu.hidePopover?.(); applyLocale(id); });
+    return option;
+  }));
+}
+// 切换语言后，把能立即更新的界面文案统一刷新一遍。
+function applyLocale(id = getLocale()) {
+  if (setLocale(id) !== id) return;
+  persistLocale(id);
+  applyHtmlLang();
+  applyDom();
+  renderStatus();
+  renderEmpty();
+  document.title = t('shared.appName');
+  applyTheme();
+  applyFont();
+  updateRestoreButton();
+  if (sourceInfo) ui.source.textContent = sourceLabel();
+  if (catalog.length) renderCatalog();
+  renderLanguageOptions();
+  if (clientInfoRaw) showClientInfo(clientInfoRaw);
+}
+applyLocale();
+if (viewportError) status(errorMessage(viewportError), true);
 if (native) {
-  connectNativeUi(native, (option, enabled) => viewport?.setOption(option, enabled), () => ({ clientInfo, sourceRevision: source }));
+  connectNativeUi(native, (option, enabled) => viewport?.setOption(option, enabled), () => ({ clientInfo, sourceRevision: source }), applyLocale);
   native.addEventListener('message', ({ data }) => {
     if (data.type === 'folder-state') {
       nativeSaved = data.saved;
       updateRestoreButton();
       if (nativeSaved && folderRequest === 0) requestNative('restore');
     } else if (data.type === 'folder-loading' && data.id === nativeRequest) {
-      setFolderLoading('正在读取客户端目录…');
+      setFolderLoading(t('web.readingClientDir'));
     } else if (data.type === 'folder-end' && data.id === nativeRequest) {
       nativeSaved = data.saved;
       finishNative();
-      if (data.error) status(data.error, true);
+      // 原生只回传错误 key，具体文案由网页按当前语言组织。
+      if (data.error) status(message(`native.${data.error}`, { detail: data.detail ?? '' }), true);
     } else if (data.type === 'portrait-request' && data.revision === source && portraitPath(data.champion)) {
       const { champion, revision } = data;
       void readPortrait(champion).then((blob) => {

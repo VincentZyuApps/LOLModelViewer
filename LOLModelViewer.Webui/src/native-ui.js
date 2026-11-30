@@ -1,4 +1,43 @@
-export function connectNativeUi(native, setViewportOption, getSourceState) {
+import { getLocale, t } from './i18n.js';
+
+// 原生壳不解析 YAML：界面文案由网页按当前语言组织后经消息桥下发。
+function nativeLabels() {
+  return {
+    brandIdle: t('web.brandIdle'),
+    clientInfo: t('shared.clientInfo'),
+    clientInfoTitle: t('shared.clientInfoTitle'),
+    library: t('shared.library'),
+    champions: t('shared.champions'),
+    sourceNone: t('web.sourceNone'),
+    countNone: t('web.countNone'),
+    filterPlaceholder: t('web.filterPlaceholder'),
+    skin: t('shared.skin'),
+    viewMode: t('shared.viewMode'),
+    modeColor: t('shared.modeColor'),
+    modeWhite: t('shared.modeWhite'),
+    modeWire: t('shared.modeWire'),
+    modeTripleX: t('shared.modeTripleX'),
+    modeTripleY: t('shared.modeTripleY'),
+    poster: t('shared.poster'),
+    reset: t('shared.reset'),
+    toggleArrows: t('native.toggleArrows'),
+    tipArrows: t('native.tipArrows'),
+    toggleInvertHorizontal: t('native.toggleInvertHorizontal'),
+    tipInvertHorizontal: t('native.tipInvertHorizontal'),
+    toggleInvertVertical: t('native.toggleInvertVertical'),
+    tipInvertVertical: t('native.tipInvertVertical'),
+    modelInfo: t('shared.modelInfo'),
+    footer: t('shared.footer'),
+    restore: t('shared.restore'),
+    chooseDir: t('shared.chooseDir'),
+    langButton: t('shared.langButton'),
+    starting: t('native.starting'),
+    selectedDir: t('native.selectedDir'),
+    languageMenuTitle: t('native.languageMenuTitle'),
+  };
+}
+
+export function connectNativeUi(native, setViewportOption, getSourceState, applyLocale) {
   const get = (id) => document.getElementById(id);
   let scheduled = false;
   function sendState() {
@@ -11,6 +50,8 @@ export function connectNativeUi(native, setViewportOption, getSourceState) {
       source: get('source').textContent,
       ...getSourceState(),
       count: get('library-count').textContent,
+      locale: getLocale(),
+      labels: nativeLabels(),
       filterEnabled: !get('filter').disabled,
       chooseEnabled: !get('choose-dir').disabled,
       restoreEnabled: !get('restore-folder').disabled,
@@ -39,6 +80,8 @@ export function connectNativeUi(native, setViewportOption, getSourceState) {
       resetEnabled: !get('reset').disabled,
       theme: document.documentElement.dataset.theme,
       themeLabel: get('theme').textContent,
+      font: document.documentElement.dataset.font,
+      fontLabel: get('font').textContent,
     });
   }
   const schedule = () => {
@@ -51,13 +94,15 @@ export function connectNativeUi(native, setViewportOption, getSourceState) {
   observer.observe(document.body, {
     subtree: true, childList: true, attributes: true, characterData: true,
   });
-  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-font'] });
   native.addEventListener('message', ({ data }) => {
     if (data.type !== 'ui-command') return;
     switch (data.command) {
       case 'pick': get('choose-dir').click(); break;
       case 'restore': get('restore-folder').click(); break;
       case 'theme': get('theme').click(); break;
+      case 'font': get('font').click(); break;
+      case 'language': applyLocale?.(data.value); break;
       case 'reset': get('reset').click(); break;
       case 'poster': get('poster-toggle').click(); break;
       case 'viewport-option': setViewportOption(data.value, data.enabled === true); break;

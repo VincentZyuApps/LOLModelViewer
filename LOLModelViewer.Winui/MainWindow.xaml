@@ -27,22 +27,24 @@
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Image x:Name="Logo" Width="44" Height="44" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="LOL Model Viewer" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Text="LOL Model Viewer" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="BrandIdle" Text="本地英雄与皮肤预览" Opacity="0.7" FontSize="12" />
+                        <TextBlock x:Name="BrandIdle" Text="本地英雄与皮肤预览" FontFamily="{x:Bind UiFont, Mode=OneWay}" Opacity="0.7" FontSize="12" />
                         <Border x:Name="ClientBadge" Visibility="Collapsed" VerticalAlignment="Center" Padding="6,2" CornerRadius="4"
                                 Background="{ThemeResource AccentFillColorDefaultBrush}">
-                            <TextBlock x:Name="ClientBadgeText" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" />
+                            <TextBlock x:Name="ClientBadgeText" FontFamily="{x:Bind UiFont, Mode=OneWay}" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" />
                         </Border>
-                        <Button x:Name="ClientInfoButton" Visibility="Collapsed" Padding="6,2" FontSize="12"
+                        <Button x:Name="ClientInfoButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Visibility="Collapsed" Padding="6,2" FontSize="12"
                                 Content="ℹ️ 当前客户端信息" Click="ClientInfo_Click" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ThemeButton" Content="🖥️ 跟随系统" Click="Theme_Click" />
-                <Button x:Name="RestoreButton" Content="↩️ 恢复上次客户端" Click="Restore_Click" IsEnabled="False" />
-                <Button x:Name="ChooseButton" Content="📁 选择客户端目录" Click="Choose_Click" Style="{StaticResource AccentButtonStyle}" />
+                <Button x:Name="LanguageButton" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" Content="🌐 Language" Click="Language_Click" />
+                <Button x:Name="FontButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🔤 设计字体" Click="Font_Click" IsEnabled="False" />
+                <Button x:Name="ThemeButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🖥️ 跟随系统" Click="Theme_Click" />
+                <Button x:Name="RestoreButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="↩️ 恢复上次客户端" Click="Restore_Click" IsEnabled="False" />
+                <Button x:Name="ChooseButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="📁 选择客户端目录" Click="Choose_Click" Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>
         <Grid Grid.Row="1" ColumnSpacing="12">
@@ -51,85 +53,97 @@
                 <Grid Padding="12" RowSpacing="8">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel>
-                        <TextBlock Text="资源库" Foreground="#C8AA6E" FontSize="12" />
-                        <TextBlock Text="英雄" FontSize="20" FontWeight="SemiBold" />
+                        <TextBlock x:Name="LibraryEyebrow" Text="资源库" FontFamily="{x:Bind UiFont, Mode=OneWay}" Foreground="#C8AA6E" FontSize="12" />
+                        <TextBlock x:Name="LibraryTitle" Text="英雄" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
                     </StackPanel>
-                    <TextBlock x:Name="SourceText" Grid.Row="1" Text="未选择客户端" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                    <TextBox x:Name="FilterBox" Grid.Row="2" PlaceholderText="搜索英雄，如 盖伦 / Garen" IsEnabled="False" TextChanged="Filter_Changed" />
+                    <TextBlock x:Name="SourceText" Grid.Row="1" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="未选择客户端" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                    <TextBox x:Name="FilterBox" Grid.Row="2" FontFamily="{x:Bind UiFont, Mode=OneWay}" PlaceholderText="搜索英雄，如 盖伦 / Garen" IsEnabled="False" TextChanged="Filter_Changed" />
                     <ListView x:Name="ChampionList" Grid.Row="3" SelectionChanged="Champion_Changed" />
-                    <TextBlock x:Name="CountText" Grid.Row="4" Text="未加载资源包" Opacity="0.7" FontSize="12" />
+                    <TextBlock x:Name="CountText" Grid.Row="4" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="未加载资源包" Opacity="0.7" FontSize="12" />
                 </Grid>
             </Border>
             <Border Grid.Column="1" CornerRadius="8" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                 <Grid RowSpacing="4">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel Padding="12,10,12,0">
-                        <TextBlock x:Name="ModelName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="ModelSkin" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="ModelName" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="ModelSkin" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto">
                         <StackPanel Orientation="Horizontal" Spacing="6" Padding="12,4">
-                            <TextBlock Text="皮肤" VerticalAlignment="Center" />
-                            <ComboBox x:Name="SkinBox" Width="240" IsEnabled="False" SelectionChanged="Skin_Changed" />
-                            <Border CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            <TextBlock x:Name="SkinLabel" Text="皮肤" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="SkinBox" FontFamily="{x:Bind UiFont, Mode=OneWay}" Width="240" IsEnabled="False" SelectionChanged="Skin_Changed" />
+                            <Border x:Name="ViewModeGroup" CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                                     AutomationProperties.Name="查看模式">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton x:Name="ColorButton" Content="贴图" Tag="color" GroupName="PreviewMode" IsChecked="True" Checked="Mode_Checked"
-                                                 Style="{StaticResource ModeSegmentStyle}" CornerRadius="3,0,0,3" BorderThickness="0" />
+                                                 FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" CornerRadius="3,0,0,3" BorderThickness="0" />
                                     <RadioButton x:Name="WhiteButton" Content="白模" Tag="white" GroupName="PreviewMode" Checked="Mode_Checked"
-                                                 Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
+                                                 FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
                                     <RadioButton x:Name="WireButton" Content="线框" Tag="wire" GroupName="PreviewMode" Checked="Mode_Checked"
-                                                 Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
+                                                 FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
                                     <RadioButton x:Name="TripleXButton" Content="三栏左右" Tag="triple-x" GroupName="PreviewMode" Checked="Mode_Checked"
-                                                 Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
+                                                 FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
                                     <RadioButton x:Name="TripleYButton" Content="三栏上下" Tag="triple-y" GroupName="PreviewMode" Checked="Mode_Checked"
-                                                 Style="{StaticResource ModeSegmentStyle}" CornerRadius="0,3,3,0" BorderThickness="1,0,0,0" />
+                                                 FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" CornerRadius="0,3,3,0" BorderThickness="1,0,0,0" />
                                 </StackPanel>
                             </Border>
-                            <ToggleButton x:Name="PosterButton" Content="🖼️ 原画" IsEnabled="False" Click="Poster_Click" />
-                            <Button x:Name="ResetButton" Content="🔄 重置视角" IsEnabled="False" Click="Reset_Click" />
+                            <ToggleButton x:Name="PosterButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🖼️ 原画" IsEnabled="False" Click="Poster_Click" />
+                            <Button x:Name="ResetButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🔄 重置视角" IsEnabled="False" Click="Reset_Click" />
                         </StackPanel>
                     </ScrollViewer>
                     <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto">
                         <StackPanel Orientation="Horizontal" Spacing="12" Padding="12,0,12,2">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="方向箭头" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ArrowsLabel" Text="方向箭头" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
                                 <ToggleSwitch x:Name="ArrowsSwitch" Style="{StaticResource ViewportSwitchStyle}" Tag="arrows"
-                                              IsEnabled="False" AutomationProperties.Name="方向箭头" ToolTipService.ToolTip="显示红 X、绿 Y、蓝 Z 方向箭头"
-                                              Toggled="ViewportOption_Toggled" />
+                                              IsEnabled="False" AutomationProperties.Name="方向箭头" Toggled="ViewportOption_Toggled">
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip><TextBlock x:Name="ArrowsTip" Text="显示红 X、绿 Y、蓝 Z 方向箭头" FontFamily="{x:Bind UiFont, Mode=OneWay}" /></ToolTip>
+                                    </ToolTipService.ToolTip>
+                                </ToggleSwitch>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="水平翻转" VerticalAlignment="Center" />
+                                <TextBlock x:Name="InvertHorizontalLabel" Text="水平翻转" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
                                 <ToggleSwitch x:Name="InvertHorizontalSwitch" Style="{StaticResource ViewportSwitchStyle}" Tag="invertHorizontal"
-                                              IsEnabled="False" AutomationProperties.Name="水平翻转" ToolTipService.ToolTip="反转中键左右拖动的视角旋转方向"
-                                              Toggled="ViewportOption_Toggled" />
+                                              IsEnabled="False" AutomationProperties.Name="水平翻转" Toggled="ViewportOption_Toggled">
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip><TextBlock x:Name="InvertHorizontalTip" Text="反转中键左右拖动的视角旋转方向" FontFamily="{x:Bind UiFont, Mode=OneWay}" /></ToolTip>
+                                    </ToolTipService.ToolTip>
+                                </ToggleSwitch>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="垂直翻转" VerticalAlignment="Center" />
+                                <TextBlock x:Name="InvertVerticalLabel" Text="垂直翻转" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
                                 <ToggleSwitch x:Name="InvertVerticalSwitch" Style="{StaticResource ViewportSwitchStyle}" Tag="invertVertical"
-                                              IsEnabled="False" AutomationProperties.Name="垂直翻转" ToolTipService.ToolTip="反转中键上下拖动的视角旋转方向"
-                                              Toggled="ViewportOption_Toggled" />
+                                              IsEnabled="False" AutomationProperties.Name="垂直翻转" Toggled="ViewportOption_Toggled">
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip><TextBlock x:Name="InvertVerticalTip" Text="反转中键上下拖动的视角旋转方向" FontFamily="{x:Bind UiFont, Mode=OneWay}" /></ToolTip>
+                                    </ToolTipService.ToolTip>
+                                </ToggleSwitch>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                     <Grid Grid.Row="3" MinHeight="100">
                         <WebView2 x:Name="Viewer" Loaded="OnViewerLoaded" />
-                        <TextBlock x:Name="Message" Margin="24" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Text="正在启动本地查看器…" />
+                        <TextBlock x:Name="Message" FontFamily="{x:Bind UiFont, Mode=OneWay}" Margin="24" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Text="正在启动本地查看器…" />
                     </Grid>
-                    <TextBlock x:Name="StatusText" Grid.Row="4" Margin="12,4" Text="只在本地读取文件" FontSize="12" TextWrapping="Wrap" />
-                    <Expander x:Name="InfoExpander" Grid.Row="5" Header="模型信息" Visibility="Collapsed" HorizontalAlignment="Stretch">
+                    <TextBlock x:Name="StatusText" Grid.Row="4" FontFamily="{x:Bind UiFont, Mode=OneWay}" Margin="12,4" Text="只在本地读取文件" FontSize="12" TextWrapping="Wrap" />
+                    <Expander x:Name="InfoExpander" Grid.Row="5" Visibility="Collapsed" HorizontalAlignment="Stretch">
+                        <Expander.Header>
+                            <TextBlock x:Name="ModelInfoHeader" Text="模型信息" FontFamily="{x:Bind UiFont, Mode=OneWay}" />
+                        </Expander.Header>
                         <ScrollViewer MaxHeight="180" Padding="12,0,12,12">
                             <StackPanel Spacing="6">
-                                <TextBlock x:Name="StatsText" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock x:Name="FactsText" TextWrapping="Wrap" />
-                                <TextBlock x:Name="TexturesText" TextWrapping="Wrap" />
-                                <TextBlock x:Name="WarningsText" TextWrapping="Wrap" />
+                                <TextBlock x:Name="StatsText" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock x:Name="FactsText" FontFamily="{x:Bind UiFont, Mode=OneWay}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TexturesText" FontFamily="{x:Bind UiFont, Mode=OneWay}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="WarningsText" FontFamily="{x:Bind UiFont, Mode=OneWay}" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
                     </Expander>
                 </Grid>
             </Border>
         </Grid>
-        <TextBlock Grid.Row="2" Text="本地只读 · 不连接游戏进程 · 不上传或导出素材 · 非 Riot Games / 腾讯官方工具" Opacity="0.65" FontSize="11" TextWrapping="Wrap" />
+        <TextBlock x:Name="FooterText" Grid.Row="2" FontFamily="{x:Bind UiFont, Mode=OneWay}" Text="本地只读 · 不连接游戏进程 · 不上传或导出素材 · 非 Riot Games / 腾讯官方工具" Opacity="0.65" FontSize="11" TextWrapping="Wrap" />
     </Grid>
 </Window>

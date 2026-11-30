@@ -31,6 +31,7 @@ function versionOf(text) {
   }
 }
 
+// 返回原始字段，界面文案由调用方按当前语言组织。
 export async function readClientInfo(root) {
   async function firstMatch(paths, parse) {
     for (const path of paths) {
@@ -49,18 +50,5 @@ export async function readClientInfo(root) {
   const { platform, tencent } = config?.value ?? {};
   const kind = tencent || platform === 'TENCENT' || channel?.toLowerCase() === 'code.publictencent' ? 'cn'
     : channel?.toLowerCase() === 'code.public' || /^(NA1|EUW1|EUN1|KR|JP1|BR1|LA[12]|OC1|TR1|RU|PBE1|SG2|TW2|VN2|TH2|PH2|ME1)$/.test(platform ?? '') ? 'global' : 'unknown';
-  const label = { cn: '国服', global: '国际服', unknown: '服务区未知' }[kind];
-  const badge = { cn: '🏮 国服', global: '🌍 国际服', unknown: '服务区未知' }[kind];
-  return {
-    kind, badge, name: root.name,
-    rows: [
-      ['服务区', label],
-      ['平台', platform],
-      ['游戏版本', version ?? '未检测到'],
-      ['构建号', build],
-      ['分支', branch],
-      ['发布渠道', channel],
-      ['版本来源', metadata?.path],
-    ].filter(([, value]) => value),
-  };
+  return { kind, name: root.name, platform, version, build, branch, channel, source: metadata?.path };
 }

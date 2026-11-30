@@ -1,3 +1,4 @@
+import { LocalizedError } from '../i18n.js';
 import { isClientMetadata } from './client-info.js';
 
 const baseArchive = /^([a-z\d_]+)\.wad\.client$/i;
@@ -69,7 +70,7 @@ export function folderFromFiles(files) {
       async *entries() { for (const entry of dir.children.values()) yield [entry.name, entry]; },
     };
   }
-  if (!root.name) throw new Error('没有选择可读取的目录');
+  if (!root.name) throw new LocalizedError('web.errNoFolder');
   return handle(root);
 }
 
@@ -95,9 +96,9 @@ export async function scanFolder(root) {
     if (!entries.length) continue;
     entries.sort((a, b) => a.name.localeCompare(b.name, 'en'));
     const gameData = await findGameData(root);
-    const region = gameData.some((file) => file.locale === 'zh_cn') || locales.has('zh_cn') ? '简体中文'
-      : gameData.some((file) => file.locale === 'zh_tw') || locales.has('zh_tw') ? '繁體中文' : null;
+    const region = gameData.some((file) => file.locale === 'zh_cn') || locales.has('zh_cn') ? 'simplified'
+      : gameData.some((file) => file.locale === 'zh_tw') || locales.has('zh_tw') ? 'traditional' : null;
     return { entries, region, gameData };
   }
-  throw new Error('此目录没有英雄资源。请选包含 Game 的游戏安装根目录，或直接选 Game\\DATA\\FINAL\\Champions；不要选启动器目录。');
+  throw new LocalizedError('web.errNoChampions');
 }

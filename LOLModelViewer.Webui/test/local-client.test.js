@@ -51,7 +51,7 @@ test('国服目录仅列出基础英雄包，并读取本地语言数据与默�
   ]);
   const { entries, region, gameData } = await scanFolder(root);
   assert.deepEqual(entries.map(({ name }) => name), ['Garen']);
-  assert.equal(region, '简体中文');
+  assert.equal(region, 'simplified');
   const data = openGameData(gameData);
   assert.deepEqual(await data.json('v1/champion-summary.json'), summary);
   assert.deepEqual(await data.jsonEntry('v1/champion-summary.json', englishLocales), {

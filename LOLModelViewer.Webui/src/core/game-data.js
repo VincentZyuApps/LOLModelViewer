@@ -1,3 +1,4 @@
+import { formatMessage, message } from '../i18n.js';
 import { localFileSource, Wad } from './wad.js';
 
 const prefix = 'plugins/rcp-be-lol-game-data/global/';
@@ -82,8 +83,8 @@ export function skinOptions(champion, ids, englishChampion) {
   return ids.map((id) => {
     const skin = skins.get(champion?.id * 1000 + id);
     const english = englishSkins.get(englishChampion?.id * 1000 + id);
-    const label = id === 0 ? (english ? '默认造型 / Default' : '默认造型')
-      : bilingual(skin?.name, english?.name) || `皮肤 ${String(id).padStart(2, '0')}`;
-    return { id, skin: skin ?? english, label };
+    const labelMessage = id === 0 ? message(english ? 'web.defaultSkinEn' : 'web.defaultSkin')
+      : bilingual(skin?.name, english?.name) || message('web.skinNumber', { id: String(id).padStart(2, '0') });
+    return { id, skin: skin ?? english, label: formatMessage(labelMessage), labelMessage };
   });
 }
