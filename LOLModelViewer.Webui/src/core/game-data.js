@@ -27,18 +27,26 @@ export function openGameData(files = []) {
     const entry = await get(path, locales);
     return entry && { locale: entry.locale, value: JSON.parse(decoder.decode(entry.bytes)) };
   }
+  async function image(path, maxBytes) {
+    const entry = await get(gameDataPath(path));
+    if (!entry || entry.bytes.length > maxBytes) return null;
+    const { bytes } = entry;
+    const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg'
+      : bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png'
+      : decoder.decode(bytes.subarray(8, 12)) === 'WEBP' ? 'image/webp' : null;
+    return type ? new Blob([bytes], { type }) : null;
+  }
   return {
     jsonEntry,
     async json(path, locales) { return (await jsonEntry(path, locales))?.value ?? null; },
+    portrait(path) {
+      if (!/^\/lol-game-data\/assets\/v1\/champion-icons\/\d+\.(png|jpe?g|webp)$/i.test(path)) return null;
+      return image(path, 256 * 1024);
+    },
     async splash(skin) {
       for (const path of [skin?.uncenteredSplashPath, skin?.splashPath, skin?.tilePath]) {
-        const entry = await get(gameDataPath(path));
-        if (!entry) continue;
-        const { bytes } = entry;
-        const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg'
-          : bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png'
-          : decoder.decode(bytes.subarray(8, 12)) === 'WEBP' ? 'image/webp' : null;
-        if (type) return new Blob([bytes], { type });
+        const blob = await image(path, Infinity);
+        if (blob) return blob;
       }
       return null;
     },

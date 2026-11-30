@@ -17,7 +17,7 @@
 - 在贴图、白模、线框之间切换，或用「三栏左右 / 三栏上下」同步对比三种效果。
 - 查看本地原画；展开「模型信息」可查看顶点数、三角面数、贴图和读取提示。
 - 记住最近一次成功加载的客户端目录，支持启动时尝试恢复，也可手动重试。
-- 两端均支持跟随系统、浅色和深色主题；WinUI 使用原生控件与系统字体，标题栏同步主题。
+- 两端均支持跟随系统、浅色和深色主题，界面文字使用 Cinzel 和 Noto Serif SC。WinUI 保留原生控件，系统标题栏随主题切换。
 
 ## 界面预览
 
@@ -91,8 +91,8 @@ WinUI 用原生控件承载英雄列表、工具栏和详情面板；只有模�
 | ![WebGL](https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white) | WebGL | 2.0 | 浏览器与 WebView2 的 GPU 预览 |
 | ![File System Access API](https://img.shields.io/badge/File%20System-Access%20API-4285F4?logo=googlechrome&logoColor=white) | File System Access API | 推荐 Chrome / Edge | 读取用户授权的本机目录并恢复目录句柄 |
 | ![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white) | `three` | `0.187.0` | 场景、材质、相机和同步三栏渲染 |
-| ![Cinzel](https://img.shields.io/badge/Cinzel-Variable-B99A60) | `@fontsource-variable/cinzel` | `^5.3.0` | 独立 WebUI 的拉丁字母标题字体 |
-| ![Noto Serif SC](https://img.shields.io/badge/Noto%20Serif%20SC-Variable-B99A60) | `@fontsource-variable/noto-serif-sc` | `^5.3.1` | 独立 WebUI 的简体中文标题字体 |
+| ![Cinzel](https://img.shields.io/badge/Cinzel-Variable-B99A60) | `@fontsource-variable/cinzel` | `^5.3.0` | 独立 WebUI 的拉丁字母界面字体 |
+| ![Noto Serif SC](https://img.shields.io/badge/Noto%20Serif%20SC-Variable-B99A60) | `@fontsource-variable/noto-serif-sc` | `^5.3.1` | 独立 WebUI 的中文界面字体 |
 | ![fzstd](https://img.shields.io/badge/fzstd-Zstandard-4263EB) | `fzstd` | `0.1.1` | 解压 WAD 中使用 Zstandard 压缩的条目 |
 | ![xxHash](https://img.shields.io/badge/xxHash-WASM-654FF0?logo=webassembly&logoColor=white) | `xxhash-wasm` | `1.1.0` | 计算 WAD 资源路径哈希 |
 | ![Texture decoder](https://img.shields.io/badge/Texture%20decoder-WASM-654FF0?logo=webassembly&logoColor=white) | `texture2ddecoder-wasm` | `1.2.2` | 解码受支持的 BC1、BC3、BC5、BC7 贴图 |
@@ -103,7 +103,7 @@ WinUI 用原生控件承载英雄列表、工具栏和详情面板；只有模�
 | 徽章 | 技术或依赖 | 版本或目标 | 用途 |
 | --- | --- | --- | --- |
 | ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) | C# / .NET | `.NET 10`、`win-x64` | 桌面窗口、原生目录选择与视口桥接 |
-| ![WinUI](https://img.shields.io/badge/WinUI-3-0078D4) | WinUI 3 | Windows 10 2004 或更新版本 | Fluent 界面、系统字体与主题切换 |
+| ![WinUI](https://img.shields.io/badge/WinUI-3-0078D4) | WinUI 3 | Windows 10 2004 或更新版本 | Fluent 界面、随应用打包的字体与主题切换 |
 | ![WebView2](https://img.shields.io/badge/WebView2-Edge%20Runtime-0078D4) | Edge WebView2 | 需安装 WebView2 运行时 | 在桌面窗口中运行共享的 Three.js / WebGL 2 视口 |
 | ![Windows App SDK](https://img.shields.io/badge/Windows%20App%20SDK-2.4.0-0078D4) | `Microsoft.WindowsAppSDK` | `2.4.0` | WinUI 3 控件与 Windows 应用 API |
 
@@ -111,10 +111,10 @@ WinUI 项目未单独声明 NuGet 开发或测试包；共享逻辑的测试由 
 
 ## 构建与部署
 
-- **WinUI**：推送版本标签后自动构建 Windows x64 便携包并发布 GitHub Release。
+- **WinUI**：提交信息含 `[build-action]` 时构建 Windows x64 便携包；`main` 上含 `[build-release]` 时构建并发布 GitHub Release。
 - **WebUI**：推送到 `main` 后由 GitHub Actions 自动部署到 GitHub Pages。
 
-构建命令、触发条件与排查方法见 [CI 与发布说明](./CI.md) · [English](./CI.en.md)。
+构建命令、触发条件与排查方法见 [CI 与发布说明](./.github/docs/ci.md) · [English](./.github/docs/ci.en.md)。
 
 ## 常见问题
 

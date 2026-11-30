@@ -1,4 +1,4 @@
-export function connectNativeUi(native, setViewportOption) {
+export function connectNativeUi(native, setViewportOption, getSourceState) {
   const get = (id) => document.getElementById(id);
   let scheduled = false;
   function sendState() {
@@ -9,15 +9,17 @@ export function connectNativeUi(native, setViewportOption) {
     native.postMessage({
       action: 'ui-state',
       source: get('source').textContent,
+      ...getSourceState(),
       count: get('library-count').textContent,
       filterEnabled: !get('filter').disabled,
       chooseEnabled: !get('choose-dir').disabled,
       restoreEnabled: !get('restore-folder').disabled,
+      selectedChampion: library.querySelector('[aria-current=true]')?.dataset.champion,
       champions: [...library.querySelectorAll('button')].map((button) => ({
         id: button.dataset.champion,
-        name: button.childNodes[0]?.textContent ?? '',
+        name: button.querySelector('.champion-name')?.textContent ?? '',
         title: button.querySelector('.alias')?.textContent ?? '',
-        selected: button.getAttribute('aria-current') === 'true',
+        portrait: button.dataset.portrait === 'true',
       })),
       skins: [...skin.options].map((option) => ({ id: option.value, name: option.textContent })),
       skin: skin.value,

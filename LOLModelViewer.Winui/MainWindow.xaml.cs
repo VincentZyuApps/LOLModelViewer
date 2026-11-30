@@ -1,11 +1,11 @@
 using System.Text.Json;
+using Microsoft.Windows.Storage.Pickers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
-using Windows.Storage.Pickers;
 
 namespace LOLModelViewer.Winui;
 
@@ -17,10 +17,16 @@ public sealed partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LOLModelViewer", "last-client.txt");
     private string? savedFolder;
+    private string? activeFolder;
+    private JsonElement clientInfo;
     private (int Id, string Path)? pendingFolder;
     private bool applyingState;
     private string? championSnapshot;
     private string? skinSnapshot;
+    private int portraitRevision;
+    private readonly HashSet<string> requestedPortraits = [];
+    private readonly Dictionary<string, BitmapImage> portraitCache = [];
+    private readonly Dictionary<string, Image> portraitTargets = [];
 
     public MainWindow()
     {
@@ -90,7 +96,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnWebMessage(CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs args)
+    private void OnWebMessage(CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs args)
     {
         if (args.Source != Home.AbsoluteUri) return;
         int id = 0;
@@ -101,7 +107,12 @@ public sealed partial class MainWindow : Window
             var action = body.GetProperty("action").GetString();
             if (action == "ui-state")
             {
-                ApplyState(body);
+                ApplyState(core, body);
+                return;
+            }
+            if (action == "portrait")
+            {
+                _ = ApplyPortraitAsync(body);
                 return;
             }
             if (action == "ready")
@@ -114,23 +125,38 @@ public sealed partial class MainWindow : Window
             if (action == "result")
             {
                 if (pendingFolder is not { } pending || pending.Id != id) return;
-                if (body.TryGetProperty("loaded", out var loaded) && loaded.ValueKind == JsonValueKind.True
-                    && !string.Equals(savedFolder, pending.Path, StringComparison.OrdinalIgnoreCase))
+                if (body.TryGetProperty("loaded", out var loaded) && loaded.ValueKind == JsonValueKind.True)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(SavedPath)!);
-                    File.WriteAllText(SavedPath + ".tmp", pending.Path);
-                    File.Move(SavedPath + ".tmp", SavedPath, overwrite: true);
-                    savedFolder = pending.Path;
+                    activeFolder = pending.Path;
+                    if (!string.Equals(savedFolder, pending.Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(SavedPath)!);
+                        File.WriteAllText(SavedPath + ".tmp", pending.Path);
+                        File.Move(SavedPath + ".tmp", SavedPath, overwrite: true);
+                        savedFolder = pending.Path;
+                    }
                 }
                 EndFolder(core, id);
                 return;
             }
             if (action is not ("pick" or "restore") || pendingFolder is not null) return;
+            // 系统对话框必须在 WebView2 消息回调退出后打开。
+            if (!DispatcherQueue.TryEnqueue(() => _ = OpenFolderAsync(core, id, action)))
+                EndFolder(core, id, "无法打开目录，请重试。");
+        }
+        catch (Exception error)
+        {
+            if (id > 0) EndFolder(core, id, $"无法处理客户端目录：{DescribeError(error)}");
+        }
+    }
+
+    private async Task OpenFolderAsync(CoreWebView2 core, int id, string action)
+    {
+        try
+        {
             if (action == "pick")
             {
-                var picker = new FolderPicker();
-                picker.FileTypeFilter.Add("*");
-                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                var picker = new FolderPicker(AppWindow.Id);
                 var folder = await picker.PickSingleFolderAsync();
                 if (folder is null) { EndFolder(core, id); return; }
                 pendingFolder = (id, folder.Path);
@@ -139,13 +165,14 @@ public sealed partial class MainWindow : Window
                 pendingFolder = (id, savedFolder);
             else { EndFolder(core, id, "尚未记住客户端目录。"); return; }
 
+            // WebView2 must show the loading state before the directory input enumerates files.
+            Post(core, new { type = "folder-loading", id });
             var root = pendingFolder.Value.Path;
-            if (!Directory.Exists(root)) { EndFolder(core, id, "上次的客户端目录已不存在，请重新选择。"); return; }
-            if (!HasChampionFolder(root))
-            {
-                EndFolder(core, id, "未找到英雄资源。请选择游戏安装根目录，而不是启动器目录。");
-                return;
-            }
+            var validationError = await Task.Run(() => !Directory.Exists(root)
+                ? "客户端目录已不存在，请重新选择。"
+                : HasChampionFolder(root) ? null
+                : "未找到英雄资源。请选择游戏安装根目录，而不是启动器目录。");
+            if (validationError is not null) { EndFolder(core, id, validationError); return; }
             // 让 WebView2 创建本地 File 对象，只使用原生选择器给出的目录，不接收网页传来的路径。
             using var document = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("DOM.getDocument", "{}"));
             var rootId = document.RootElement.GetProperty("root").GetProperty("nodeId").GetInt32();
@@ -160,9 +187,12 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            if (id > 0) EndFolder(core, id, $"无法读取或记住客户端目录：{error.Message}");
+            EndFolder(core, id, $"无法打开或读取客户端目录：{DescribeError(error)}");
         }
     }
+
+    private static string DescribeError(Exception error) =>
+        string.IsNullOrWhiteSpace(error.Message) ? $"错误代码 0x{error.HResult:X8}" : error.Message;
 
     private static bool HasChampionFolder(string root)
     {
@@ -177,7 +207,7 @@ public sealed partial class MainWindow : Window
             && Directory.EnumerateFiles(path, "*.wad.client").Any());
     }
 
-    private void ApplyState(JsonElement state)
+    private void ApplyState(CoreWebView2 core, JsonElement state)
     {
         static string Text(JsonElement item, string key) =>
             item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
@@ -192,6 +222,14 @@ public sealed partial class MainWindow : Window
             FilterBox.IsEnabled = Flag(state, "filterEnabled");
             ChooseButton.IsEnabled = Flag(state, "chooseEnabled");
             RestoreButton.IsEnabled = Flag(state, "restoreEnabled");
+            if (state.TryGetProperty("clientInfo", out var info) && info.ValueKind == JsonValueKind.Object)
+            {
+                clientInfo = info.Clone();
+                ClientBadgeText.Text = Text(info, "badge");
+                ClientBadge.Visibility = ClientInfoButton.Visibility = Visibility.Visible;
+                BrandIdle.Visibility = Visibility.Collapsed;
+            }
+            ClientInfoButton.IsEnabled = ChooseButton.IsEnabled && activeFolder is not null;
             ThemeButton.Content = Text(state, "themeLabel");
             Root.RequestedTheme = Text(state, "theme") == "dark" ? ElementTheme.Dark : ElementTheme.Light;
             ModelName.Text = Text(state, "modelName");
@@ -217,23 +255,52 @@ public sealed partial class MainWindow : Window
             };
             if (modeButton is not null) modeButton.IsChecked = true;
 
+            var revision = state.GetProperty("sourceRevision").GetInt32();
+            if (revision != portraitRevision)
+            {
+                portraitRevision = revision;
+                requestedPortraits.Clear();
+                portraitCache.Clear();
+                championSnapshot = null;
+            }
             var champions = state.GetProperty("champions");
             var championsJson = champions.GetRawText();
             if (championSnapshot != championsJson)
             {
                 championSnapshot = championsJson;
                 ChampionList.Items.Clear();
+                portraitTargets.Clear();
                 foreach (var champion in champions.EnumerateArray())
                 {
+                    var id = Text(champion, "id");
                     var panel = new StackPanel();
                     panel.Children.Add(new TextBlock { Text = Text(champion, "name"), TextWrapping = TextWrapping.Wrap });
                     var title = Text(champion, "title");
                     if (title.Length > 0) panel.Children.Add(new TextBlock { Text = title, FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
-                    var item = new ListViewItem { Tag = Text(champion, "id"), Content = panel };
+                    var row = new Grid { ColumnSpacing = 8 };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    Grid.SetColumn(panel, 1);
+                    row.Children.Add(panel);
+                    if (Flag(champion, "portrait"))
+                    {
+                        var portrait = new Image { Width = 32, Height = 32, Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill };
+                        portraitTargets[id] = portrait;
+                        if (portraitCache.TryGetValue(id, out var bitmap)) portrait.Source = bitmap;
+                        else portrait.Loaded += (_, _) =>
+                        {
+                            if (revision == portraitRevision && requestedPortraits.Add(id))
+                                Post(core, new { type = "portrait-request", revision, champion = id });
+                        };
+                        row.Children.Add(new Border { CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center, Child = portrait });
+                    }
+                    var item = new ListViewItem { Tag = id, Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch };
                     ChampionList.Items.Add(item);
-                    if (Flag(champion, "selected")) ChampionList.SelectedItem = item;
                 }
             }
+            var selectedChampion = Text(state, "selectedChampion");
+            if ((ChampionList.SelectedItem as ListViewItem)?.Tag as string != selectedChampion)
+                ChampionList.SelectedItem = ChampionList.Items.OfType<ListViewItem>().FirstOrDefault(item => (string)item.Tag == selectedChampion);
 
             var skins = state.GetProperty("skins");
             var skinsJson = skins.GetRawText();
@@ -250,6 +317,26 @@ public sealed partial class MainWindow : Window
         finally { applyingState = false; }
     }
 
+    private async Task ApplyPortraitAsync(JsonElement message)
+    {
+        try
+        {
+            var revision = message.GetProperty("revision").GetInt32();
+            var champion = message.GetProperty("champion").GetString();
+            if (revision != portraitRevision || champion is null || !requestedPortraits.Contains(champion)) return;
+            var data = message.GetProperty("value").GetString();
+            if (string.IsNullOrEmpty(data) || data.Length > 350_000) return;
+            using var stream = new MemoryStream(Convert.FromBase64String(data));
+            using var input = stream.AsRandomAccessStream();
+            var bitmap = new BitmapImage { DecodePixelWidth = 64 };
+            await bitmap.SetSourceAsync(input);
+            if (revision != portraitRevision) return;
+            portraitCache[champion] = bitmap;
+            if (portraitTargets.TryGetValue(champion, out var target)) target.Source = bitmap;
+        }
+        catch (Exception) { /* Missing or unreadable portraits leave the text row usable. */ }
+    }
+
     private void Command(string command, string? value = null, bool? enabled = null)
     {
         if (Viewer?.CoreWebView2 is { } core) Post(core, new { type = "ui-command", command, value, enabled });
@@ -260,6 +347,30 @@ public sealed partial class MainWindow : Window
     private void Theme_Click(object sender, RoutedEventArgs e) => Command("theme");
     private void Reset_Click(object sender, RoutedEventArgs e) => Command("reset");
     private void Poster_Click(object sender, RoutedEventArgs e) => Command("poster");
+
+    private void ClientInfo_Click(object sender, RoutedEventArgs e)
+    {
+        if (activeFolder is null || !clientInfo.TryGetProperty("rows", out var rows)) return;
+        var panel = new StackPanel { Spacing = 8, Width = 320 };
+        panel.Children.Add(new TextBlock { Text = "当前客户端信息", FontSize = 16 });
+        AddRow("所选目录", activeFolder);
+        foreach (var row in rows.EnumerateArray())
+            AddRow(row[0].GetString() ?? "", row[1].GetString() ?? "");
+        new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom }.ShowAt(ClientInfoButton);
+
+        void AddRow(string label, string value)
+        {
+            var row = new Grid { ColumnSpacing = 10 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new TextBlock { Text = label, Opacity = 0.7, FontSize = 12 });
+            var text = new TextBlock { Text = value, IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            panel.Children.Add(row);
+        }
+    }
+
     private void Mode_Checked(object sender, RoutedEventArgs e)
     {
         if (!applyingState && sender is RadioButton { Tag: string mode }) Command("mode", mode);

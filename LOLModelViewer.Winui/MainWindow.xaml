@@ -28,7 +28,15 @@
                 <Image x:Name="Logo" Width="44" Height="44" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="LOL Model Viewer" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Text="本地英雄与皮肤预览" Opacity="0.7" FontSize="12" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="BrandIdle" Text="本地英雄与皮肤预览" Opacity="0.7" FontSize="12" />
+                        <Border x:Name="ClientBadge" Visibility="Collapsed" VerticalAlignment="Center" Padding="6,2" CornerRadius="4"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}">
+                            <TextBlock x:Name="ClientBadgeText" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" FontSize="12" />
+                        </Border>
+                        <Button x:Name="ClientInfoButton" Visibility="Collapsed" Padding="6,2" FontSize="12"
+                                Content="ℹ️ 当前客户端信息" Click="ClientInfo_Click" />
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">

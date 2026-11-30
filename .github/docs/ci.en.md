@@ -1,0 +1,36 @@
+# CI and Releases
+
+[Back to README](../../README.md) · [简体中文](./ci.md)
+
+## WinUI Release Build
+
+The [WinUI workflow](../workflows/winui-release.yml) checks only the latest commit message (subject and body) of each branch push. Manual dispatch and tag pushes do not trigger it.
+
+| Marker in commit message | Test and build | Windows x64 artifact | GitHub Release |
+| --- | --- | --- | --- |
+| `[build-action]` or `[build action]` | Yes | Uploaded for 7 days | No |
+| `[build-release]` or `[build release]` | Yes, on `main` only | Uploaded for 7 days | Creates the `vx.y.z` tag and a release with the portable ZIP and SHA-256 checksum |
+| No matching marker | Skipped | Not uploaded | No |
+
+Markers are case-sensitive and require brackets. The release marker takes precedence when both markers are present. A release marker outside `main` fails without starting the build.
+
+Before releasing, set the same `x.y.z` version in `package.json`, both root version entries in `package-lock.json`, and the WinUI project file. For example, push a commit with the message `release: v0.1.1 [build-release]` to `main`. The workflow tags that commit after the build and checksum checks pass. No manual tagging is required, and existing tags are not moved.
+
+To reproduce the build locally, install Node.js 22 with npm and the .NET 10 SDK on Windows x64. The app also requires the Edge WebView2 Runtime. Run these commands from the repository root:
+
+```powershell
+npm --prefix LOLModelViewer.Webui ci
+npm --prefix LOLModelViewer.Webui test
+npm --prefix LOLModelViewer.Webui run build
+./.github/scripts/package-winui.ps1
+```
+
+The ZIP and checksum are written to `artifacts/`. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
+
+## GitHub Pages Deployment
+
+The [WebUI workflow](../workflows/webui-page.yml) runs on pushes to `main` or manually from the Actions tab. It uses Node.js 22 to run `npm ci`, `npm test`, and `npm run build`, then deploys `dist` to [GitHub Pages](https://vincentzyuapps.github.io/LOLModelViewer/).
+
+If deployment fails, check whether the build or deployment job failed. Re-run failed npm commands locally. For deployment-only failures, check that the Pages source is set to GitHub Actions.
+
+This workflow only deploys the static WebUI; it does not build WinUI, create tags, or publish GitHub Releases.

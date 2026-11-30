@@ -1,3 +1,5 @@
+import { isClientMetadata } from './client-info.js';
+
 const baseArchive = /^([a-z\d_]+)\.wad\.client$/i;
 const regionArchive = /^[a-z\d_]+\.([a-z]{2}_[a-z]{2})\.wad\.client$/i;
 const sources = [['Game', 'DATA', 'FINAL', 'Champions'], ['DATA', 'FINAL', 'Champions'], ['FINAL', 'Champions'], ['Champions'], []];
@@ -43,7 +45,9 @@ export function folderFromFiles(files) {
     if (!name || !parts.length) continue;
     root.name = name;
     const filename = parts.pop();
-    if (!filename.toLowerCase().endsWith('.wad.client') && !gameDataArchives.some(([archive]) => archive.toLowerCase() === filename.toLowerCase())) continue;
+    if (!filename.toLowerCase().endsWith('.wad.client')
+      && !gameDataArchives.some(([archive]) => archive.toLowerCase() === filename.toLowerCase())
+      && !isClientMetadata([...parts, filename].join('/'))) continue;
     let dir = root;
     for (const part of parts) {
       const key = part.toLowerCase();

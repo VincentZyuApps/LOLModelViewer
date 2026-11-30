@@ -2,15 +2,42 @@ name: Build and Release WinUI
 
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
+    branches: ['**']
 
 permissions:
   contents: read
 
 jobs:
+  trigger:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+    steps:
+      - name: Check commit message
+        id: classify
+        shell: pwsh
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $message = [string]$env:COMMIT_MESSAGE
+          $mode = 'skip'
+          if ($message -cmatch '\[build[- ]release\]') {
+            if ($env:GITHUB_REF -cne 'refs/heads/main') {
+              throw '[build-release] is only allowed on main.'
+            }
+            $mode = 'release'
+          } elseif ($message -cmatch '\[build[- ]action\]') {
+            $mode = 'build'
+          }
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+
   build:
+    needs: trigger
+    if: needs.trigger.outputs.mode == 'build' || needs.trigger.outputs.mode == 'release'
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,6 +51,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Check product version
+        id: version
         shell: pwsh
         run: |
           $package = Get-Content LOLModelViewer.Webui/package.json -Raw | ConvertFrom-Json
@@ -35,9 +63,7 @@ jobs:
               $project.Project.PropertyGroup.Version -ne $version) {
             throw 'WebUI and WinUI product versions must match.'
           }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag must be v$version."
-          }
+          "version=$version" >> $env:GITHUB_OUTPUT
       - run: npm ci
         working-directory: LOLModelViewer.Webui
       - run: npm test
@@ -57,8 +83,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [trigger, build]
+    if: needs.trigger.outputs.mode == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,11 +96,20 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRODUCT_VERSION: ${{ needs.build.outputs.version }}
         working-directory: release-files
         run: |
           set -euo pipefail
-          asset="LOLModelViewer-${GITHUB_REF_NAME#v}-win-x64.zip"
+          tag="v$PRODUCT_VERSION"
+          asset="LOLModelViewer-$PRODUCT_VERSION-win-x64.zip"
           sha256sum --check "$asset.sha256"
-          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "LOL Model Viewer $GITHUB_REF_NAME" --generate-notes
+          # Do not attach this build to a tag pointing at a different commit.
+          refs=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+          existing=$(awk 'NF { if ($2 ~ /\^\{\}$/) peeled=$1; else tag=$1 } END {print peeled ? peeled : tag}' <<< "$refs")
+          if [[ -n "$existing" && "$existing" != "$GITHUB_SHA" ]]; then
+            echo "::error::$tag already points to a different commit."
+            exit 1
+          fi
+          gh release create "$tag" "$asset" "$asset.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "LOL Model Viewer $tag" --generate-notes

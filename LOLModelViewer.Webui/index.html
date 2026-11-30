@@ -9,7 +9,22 @@
   </head>
   <body>
     <header class="app-header">
-      <div class="brand"><img src="./brand/helm-header.png" width="45" height="45" alt=""><div><h1>LOL Model Viewer</h1><p>本地英雄与皮肤预览</p></div></div>
+      <div class="brand">
+        <img src="./brand/helm-header.png" width="45" height="45" alt="">
+        <div>
+          <h1>LOL Model Viewer</h1>
+          <div class="brand-status">
+            <p id="brand-idle">本地英雄与皮肤预览</p>
+            <span id="client-badge" hidden></span>
+            <button id="client-info-button" type="button" popovertarget="client-info" hidden>ℹ️ 当前客户端信息</button>
+          </div>
+        </div>
+      </div>
+      <section id="client-info" popover aria-labelledby="client-info-title">
+        <strong id="client-info-title">当前客户端信息</strong>
+        <dl id="client-info-rows"></dl>
+        <small>浏览器只能读取目录名；完整路径请在 WinUI 中查看。</small>
+      </section>
       <div class="header-actions">
         <button type="button" id="theme" class="theme" title="切换主题" aria-label="切换主题">🖥️ 跟随系统</button>
         <button type="button" id="restore-folder" disabled title="尚未记住客户端目录">↩️ 恢复上次客户端</button>
@@ -47,6 +62,14 @@
             <div class="comparison-labels" aria-hidden="true"><span>白模</span><span>贴图</span><span>线框</span></div>
           </div>
           <div id="empty" class="empty"><strong id="empty-title">选择客户端目录开始</strong><span id="empty-note">支持国服和国际服</span></div>
+          <div id="folder-loading" class="folder-loading" role="status" aria-atomic="true" hidden>
+            <div class="folder-loading-card">
+              <span class="folder-loading-ring" aria-hidden="true"></span>
+              <strong>正在加载客户端</strong>
+              <span id="folder-loading-step"></span>
+              <small>只读取本地文件，首次扫描可能需要一点时间。</small>
+            </div>
+          </div>
           <figure id="poster" hidden><img id="poster-image" alt=""></figure>
           <div class="mouse-help">左键拖动平移 <b>·</b> 中键拖动旋转 <b>·</b> 滚轮缩放</div>
         </div>

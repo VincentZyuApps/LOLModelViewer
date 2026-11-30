@@ -2,6 +2,7 @@ import '@fontsource-variable/cinzel';
 import '@fontsource-variable/noto-serif-sc';
 import './style.css';
 import { folderFromFiles, scanFolder } from './core/catalog.js';
+import { readClientInfo } from './core/client-info.js';
 import { championNames, englishLocales, openGameData, skinOptions } from './core/game-data.js';
 import { authorizeFolder, readSavedFolder, saveFolder } from './core/saved-folder.js';
 import { decodeTexture } from './core/textures.js';
@@ -124,7 +125,33 @@ worker.onerror = () => {
   if (pending) { pending.reject(new Error('后台模型读取器异常')); pending = undefined; }
 };
 
+const portraitReads = new Map(), portraitUrls = new Map();
+const portraitPath = (name) => metadata.get(name.toLowerCase())?.row.squarePortraitPath
+  || englishMetadata.get(name.toLowerCase())?.row.squarePortraitPath;
+function readPortrait(name) {
+  if (!portraitReads.has(name)) {
+    const path = portraitPath(name);
+    portraitReads.set(name, Promise.resolve(gameData.portrait(path)).catch(() => null));
+  }
+  return portraitReads.get(name);
+}
+const portraitObserver = new IntersectionObserver((items) => {
+  for (const { target, isIntersecting } of items) {
+    if (!isIntersecting || !target.isConnected) continue;
+    portraitObserver.unobserve(target);
+    const { champion } = target.closest('button').dataset;
+    const revision = source;
+    void readPortrait(champion).then((blob) => {
+      if (!blob || revision !== source || !target.isConnected) return;
+      if (!portraitUrls.has(champion)) portraitUrls.set(champion, URL.createObjectURL(blob));
+      target.src = portraitUrls.get(champion);
+    });
+  }
+}, { root: ui.library, rootMargin: '48px 0px' });
+
 function renderCatalog() {
+  portraitObserver.disconnect();
+  const portraits = [];
   const query = ui.filter.value.trim().toLowerCase();
   const entries = catalog.filter(({ name }) => {
     const names = namesFor(name);
@@ -136,19 +163,31 @@ function renderCatalog() {
     button.dataset.champion = entry.name;
     if (entry.name === current?.name) button.setAttribute('aria-current', 'true');
     const { name, title } = namesFor(entry.name);
-    button.textContent = name;
-    if (title) button.append(Object.assign(document.createElement('span'), { className: 'alias', textContent: title }));
+    const portrait = Object.assign(document.createElement('img'), { className: 'champion-portrait', alt: '', decoding: 'async' });
+    const text = Object.assign(document.createElement('span'), { className: 'champion-label' });
+    text.append(Object.assign(document.createElement('span'), { className: 'champion-name', textContent: name }));
+    if (title) text.append(Object.assign(document.createElement('span'), { className: 'alias', textContent: title }));
+    if (portraitPath(entry.name)) {
+      button.dataset.portrait = 'true';
+      if (portraitUrls.has(entry.name)) portrait.src = portraitUrls.get(entry.name);
+      else portraits.push(portrait);
+    }
+    button.append(portrait, text);
     button.title = [name, title].filter(Boolean).join(' · ');
     button.addEventListener('click', () => selectChampion(entry));
     item.append(button);
     return item;
   });
   ui.library.replaceChildren(...items);
+  if (!native) portraits.forEach((portrait) => portraitObserver.observe(portrait));
   ui['library-count'].textContent = `${entries.length} / ${catalog.length} 个基础包`;
 }
 
 function mountCatalog(entries, label, files) {
   const revision = ++source;
+  for (const url of portraitUrls.values()) URL.revokeObjectURL(url);
+  portraitUrls.clear();
+  portraitReads.clear();
   sequence++;
   catalog = entries;
   current = null;
@@ -250,21 +289,71 @@ async function selectSkin(id) {
 }
 
 let folderRequest = 0;
+let clientInfo;
+const clientBadge = $('client-badge'), clientInfoButton = $('client-info-button'), clientPopup = $('client-info');
+function showClientInfo(info) {
+  clientInfo = info;
+  clientBadge.dataset.kind = info.kind;
+  clientBadge.textContent = info.badge;
+  clientBadge.hidden = clientInfoButton.hidden = false;
+  $('brand-idle').hidden = true;
+  const rows = [['目录名称', info.name], ...info.rows];
+  $('client-info-rows').replaceChildren(...rows.flatMap(([key, value]) => [
+    Object.assign(document.createElement('dt'), { textContent: key }),
+    Object.assign(document.createElement('dd'), { textContent: value }),
+  ]));
+}
+function positionClientPopup() {
+  const rect = clientInfoButton.getBoundingClientRect();
+  clientPopup.style.setProperty('--popup-left', `${Math.max(8, Math.min(rect.left, innerWidth - 368))}px`);
+  clientPopup.style.setProperty('--popup-top', `${rect.bottom + 6}px`);
+}
+clientPopup.addEventListener('beforetoggle', (event) => { if (event.newState === 'open') positionClientPopup(); });
+window.addEventListener('resize', () => { if (clientPopup.matches(':popover-open')) positionClientPopup(); });
 let savedFolder, nativeSaved = false, nativeRequest, nativeInput;
 let saveQueue = Promise.resolve();
 const native = window.chrome?.webview;
 const restoreButton = ui['restore-folder'];
+const folderLoading = $('folder-loading'), folderStep = $('folder-loading-step');
 function updateRestoreButton() {
   const available = native ? nativeSaved : Boolean(savedFolder);
-  restoreButton.disabled = !available || Boolean(nativeRequest);
+  const busy = Boolean(nativeRequest) || !folderLoading.hidden;
+  ui['choose-dir'].disabled = busy;
+  restoreButton.disabled = !available || busy;
   restoreButton.title = savedFolder ? `恢复 ${savedFolder.name}` : available ? '恢复上次成功加载的目录' : '尚未记住客户端目录';
 }
-async function useFolder(handle, revision) {
-  status('正在查找 Game/DATA/FINAL/Champions…');
-  const { entries, region, gameData: files } = await scanFolder(handle);
-  if (folderRequest !== revision) return false;
-  mountCatalog(entries, `${handle.name}${region ? ` · ${region}` : ''}`, files);
-  return true;
+function setFolderLoading(step = '') {
+  folderLoading.hidden = !step;
+  folderStep.textContent = step;
+  updateRestoreButton();
+}
+function afterLoadingPaint() {
+  // Allow a paint before indexing many files, without stalling hidden windows.
+  return new Promise((resolve) => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish); });
+    const timer = setTimeout(finish, 100);
+    function finish() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+async function useFolder(readHandle, revision, initialStep = '正在扫描英雄资源…') {
+  setFolderLoading(initialStep);
+  try {
+    await afterLoadingPaint();
+    if (folderRequest !== revision) return false;
+    const handle = readHandle();
+    setFolderLoading('正在扫描英雄资源…');
+    const [{ entries, region, gameData: files }, info] = await Promise.all([scanFolder(handle), readClientInfo(handle)]);
+    if (folderRequest !== revision) return false;
+    mountCatalog(entries, `${handle.name}${region ? ` · ${region}` : ''}`, files);
+    showClientInfo(info);
+    return true;
+  } finally {
+    if (folderRequest === revision && !native) setFolderLoading();
+  }
 }
 async function restoreWeb(interactive) {
   const handle = savedFolder;
@@ -277,7 +366,7 @@ async function restoreWeb(interactive) {
         : '已记住上次的目录，点击「恢复上次客户端」重新授权。', interactive);
       return;
     }
-    if (revision === folderRequest) await useFolder(handle, revision);
+    if (revision === folderRequest) await useFolder(() => handle, revision);
   } catch (e) {
     if (revision === folderRequest) status(`无法恢复上次的客户端，请重新选择目录。${e.message}`, true);
   }
@@ -286,8 +375,8 @@ function finishNative() {
   nativeInput?.remove();
   nativeInput = undefined;
   nativeRequest = undefined;
-  ui['choose-dir'].disabled = false;
-  updateRestoreButton();
+  folderRequest++;
+  setFolderLoading();
 }
 function requestNative(action) {
   if (nativeRequest) return;
@@ -297,8 +386,6 @@ function requestNative(action) {
   nativeInput.id = `folder-files-${id}`;
   nativeInput.addEventListener('change', (event) => void loadPickedFiles(event.currentTarget, id), { once: true });
   ui['folder-files'].after(nativeInput);
-  ui['choose-dir'].disabled = true;
-  if (action === 'restore') status('正在恢复上次的客户端目录…');
   updateRestoreButton();
   native.postMessage({ action, id });
 }
@@ -309,7 +396,7 @@ ui['choose-dir'].addEventListener('click', async () => {
   const revision = ++folderRequest;
   try {
     const handle = await window.showDirectoryPicker({ mode: 'read' });
-    if (folderRequest === revision && await useFolder(handle, revision) && folderRequest === revision) {
+    if (folderRequest === revision && await useFolder(() => handle, revision) && folderRequest === revision) {
       savedFolder = handle;
       updateRestoreButton();
       saveQueue = saveQueue.then(() => saveFolder(handle)).catch(() => {
@@ -319,14 +406,15 @@ ui['choose-dir'].addEventListener('click', async () => {
   } catch (e) { if (folderRequest === revision && e.name !== 'AbortError') status(e.message, true); }
 });
 async function loadPickedFiles(input, nativeId) {
-  const files = [...input.files];
-  input.value = '';
-  if (nativeId !== undefined ? nativeRequest !== nativeId : !files.length) return;
+  if (nativeId !== undefined ? nativeRequest !== nativeId : !input.files.length) return;
   const revision = nativeId ?? ++folderRequest;
   let loaded = false;
-  try { loaded = await useFolder(folderFromFiles(files), revision); }
+  try { loaded = await useFolder(() => folderFromFiles(input.files), revision, '正在整理本地文件…'); }
   catch (e) { if (folderRequest === revision) status(e.message, true); }
-  finally { if (nativeId !== undefined) native.postMessage({ action: 'result', id: revision, loaded }); }
+  finally {
+    input.value = '';
+    if (nativeId !== undefined && nativeRequest === nativeId) native.postMessage({ action: 'result', id: revision, loaded });
+  }
 }
 ui['folder-files'].addEventListener('change', (event) => void loadPickedFiles(event.currentTarget));
 ui.filter.addEventListener('input', renderCatalog);
@@ -371,16 +459,31 @@ systemTheme.addEventListener('change', () => { if (themeMode === 'system') apply
 applyTheme();
 if (viewportError) status(viewportError, true);
 if (native) {
-  connectNativeUi(native, (option, enabled) => viewport?.setOption(option, enabled));
+  connectNativeUi(native, (option, enabled) => viewport?.setOption(option, enabled), () => ({ clientInfo, sourceRevision: source }));
   native.addEventListener('message', ({ data }) => {
     if (data.type === 'folder-state') {
       nativeSaved = data.saved;
       updateRestoreButton();
       if (nativeSaved && folderRequest === 0) requestNative('restore');
+    } else if (data.type === 'folder-loading' && data.id === nativeRequest) {
+      setFolderLoading('正在读取客户端目录…');
     } else if (data.type === 'folder-end' && data.id === nativeRequest) {
       nativeSaved = data.saved;
       finishNative();
       if (data.error) status(data.error, true);
+    } else if (data.type === 'portrait-request' && data.revision === source && portraitPath(data.champion)) {
+      const { champion, revision } = data;
+      void readPortrait(champion).then((blob) => {
+        if (revision !== source) return;
+        const send = (value) => {
+          if (revision === source) native.postMessage({ action: 'portrait', revision, champion, value });
+        };
+        if (!blob) { send(null); return; }
+        const reader = new FileReader();
+        reader.onload = () => send(String(reader.result).split(',', 2)[1]);
+        reader.onerror = () => send(null);
+        reader.readAsDataURL(blob);
+      });
     }
   });
   native.postMessage({ action: 'ready' });
