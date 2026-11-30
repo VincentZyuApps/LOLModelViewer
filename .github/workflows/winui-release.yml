@@ -70,7 +70,21 @@ jobs:
         working-directory: LOLModelViewer.Webui
       - run: npm run build
         working-directory: LOLModelViewer.Webui
-      - name: Publish and package portable app
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $dir = Join-Path $env:RUNNER_TEMP 'inno-6.7.4'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c') {
+            throw 'Inno Setup compiler checksum mismatch.'
+          }
+          $process = Start-Process $setup -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"") -Wait -PassThru
+          if ($process.ExitCode -ne 0 -or -not (Test-Path (Join-Path $dir 'ISCC.exe'))) {
+            throw "Inno Setup installation failed ($($process.ExitCode))."
+          }
+          $dir >> $env:GITHUB_PATH
+      - name: Publish and package ZIP and Setup.exe
         shell: pwsh
         run: ./.github/scripts/package-winui.ps1
       - uses: actions/upload-artifact@v7
@@ -78,6 +92,7 @@ jobs:
           name: winui-x64
           path: |
             artifacts/*.zip
+            artifacts/*-setup.exe
             artifacts/*.sha256
           retention-days: 7
           if-no-files-found: error
@@ -102,7 +117,8 @@ jobs:
           set -euo pipefail
           tag="v$PRODUCT_VERSION"
           asset="LOLModelViewer-$PRODUCT_VERSION-win-x64.zip"
-          sha256sum --check "$asset.sha256"
+          installer="LOLModelViewer-$PRODUCT_VERSION-win-x64-setup.exe"
+          sha256sum --check "$asset.sha256" "$installer.sha256"
           # Do not attach this build to a tag pointing at a different commit.
           refs=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")
           existing=$(awk 'NF { if ($2 ~ /\^\{\}$/) peeled=$1; else tag=$1 } END {print peeled ? peeled : tag}' <<< "$refs")
@@ -110,6 +126,6 @@ jobs:
             echo "::error::$tag already points to a different commit."
             exit 1
           fi
-          gh release create "$tag" "$asset" "$asset.sha256" \
+          gh release create "$tag" "$asset" "$installer" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "LOL Model Viewer $tag" --generate-notes

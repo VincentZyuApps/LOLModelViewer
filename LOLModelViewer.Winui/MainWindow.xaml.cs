@@ -15,6 +15,58 @@ using Microsoft.Web.WebView2.Core;
 
 namespace LOLModelViewer.Winui;
 
+public sealed class LayoutWrapPanel : Panel
+{
+    public double Spacing { get; set; }
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize) =>
+        LayoutRows(availableSize, arrange: false);
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        LayoutRows(finalSize, arrange: true);
+        return finalSize;
+    }
+
+    private Windows.Foundation.Size LayoutRows(Windows.Foundation.Size size, bool arrange)
+    {
+        double x = 0, y = 0, rowHeight = 0, width = 0;
+        var rowStart = 0;
+        for (var i = 0; i < Children.Count; i++)
+        {
+            var child = Children[i];
+            if (child.Visibility == Visibility.Collapsed) continue;
+            if (!arrange) child.Measure(new Windows.Foundation.Size(size.Width, double.PositiveInfinity));
+            var desired = child.DesiredSize;
+            if (x > 0 && x + Spacing + desired.Width > size.Width)
+            {
+                if (arrange) ArrangeRow(rowStart, i, y, rowHeight);
+                y += rowHeight + Spacing;
+                rowStart = i;
+                x = rowHeight = 0;
+            }
+            x += (x > 0 ? Spacing : 0) + desired.Width;
+            rowHeight = Math.Max(rowHeight, desired.Height);
+            width = Math.Max(width, x);
+        }
+        if (arrange) ArrangeRow(rowStart, Children.Count, y, rowHeight);
+        return new Windows.Foundation.Size(width, y + rowHeight);
+    }
+
+    private void ArrangeRow(int start, int end, double y, double height)
+    {
+        double x = 0;
+        for (var i = start; i < end; i++)
+        {
+            var child = Children[i];
+            if (child.Visibility == Visibility.Collapsed) continue;
+            var size = child.DesiredSize;
+            child.Arrange(new Windows.Foundation.Rect(x, y + (height - size.Height) / 2, size.Width, size.Height));
+            x += size.Width + Spacing;
+        }
+    }
+}
+
 public sealed partial class MainWindow : Window, INotifyPropertyChanged
 {
     private const string Host = "lolmodelviewer.local";
@@ -28,6 +80,8 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private JsonElement uiLabels;
     private (int Id, string Path)? pendingFolder;
     private bool applyingState;
+    private int filterEditRevision;
+    private string lastFilterText = "";
     private string? championSnapshot;
     private string? skinSnapshot;
     private int portraitRevision;
@@ -48,6 +102,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     public MainWindow()
     {
         InitializeComponent();
+        Root.SizeChanged += (_, e) => ApplyWindowLayout(e.NewSize.Width);
         Root.ActualThemeChanged += (_, _) => ApplyTitleBarTheme();
         ApplyTitleBarTheme();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1300, 850));
@@ -278,6 +333,18 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             SourceText.Text = Text(state, "source");
             CountText.Text = Text(state, "count");
             FilterBox.IsEnabled = Flag(state, "filterEnabled");
+            // 只接受已处理本地最新输入的快照，也不覆盖 TextChanged 尚未送达的新文本。
+            if (state.TryGetProperty("filterEditRevision", out var filterRevision)
+                && filterRevision.TryGetInt32(out var revisionFromWeb) && revisionFromWeb == filterEditRevision
+                && FilterBox.Text == lastFilterText)
+            {
+                var filterText = Text(state, "filterText");
+                if (filterText != lastFilterText)
+                {
+                    lastFilterText = filterText;
+                    FilterBox.Text = filterText;
+                }
+            }
             ChooseButton.IsEnabled = Flag(state, "chooseEnabled");
             RestoreButton.IsEnabled = Flag(state, "restoreEnabled");
             if (state.TryGetProperty("clientInfo", out var info) && info.ValueKind == JsonValueKind.Object)
@@ -504,9 +571,48 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
+    private const double NarrowWindowWidth = 760;
+    private const double MinimumWideLibraryWidth = 240;
+    private const double MaximumWideLibraryWidth = 560;
+    private const double ReservedPreviewWidth = 320;
+    private double preferredWideLibraryWidth = 333;
+    private bool narrowLayout;
+
+    private void ApplyWindowLayout(double windowWidth)
+    {
+        if (windowWidth <= 0) return;
+        var compact = windowWidth <= NarrowWindowWidth;
+        if (narrowLayout != compact)
+        {
+            narrowLayout = compact;
+            Grid.SetColumnSpan(HeaderBrand, compact ? 2 : 1);
+            Grid.SetRow(HeaderActions, compact ? 1 : 0);
+            Grid.SetColumn(HeaderActions, compact ? 0 : 1);
+            Grid.SetColumnSpan(HeaderActions, compact ? 2 : 1);
+            HeaderActions.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            HeaderActions.Margin = compact ? new Thickness(0, 6, 0, 0) : new Thickness(0);
+            LibrarySplitter.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        var workspaceWidth = windowWidth - Root.Padding.Left - Root.Padding.Right;
+        var width = compact
+            ? Math.Min(Math.Max(130, workspaceWidth * 0.34), Math.Max(0, workspaceWidth * 0.45))
+            : Math.Min(preferredWideLibraryWidth, MaximumLibraryWidth(workspaceWidth));
+        if (LibraryColumnDef.Width.Value != width)
+            LibraryColumnDef.Width = new GridLength(width);
+    }
+
+    private double MaximumLibraryWidth(double workspaceWidth) =>
+        Math.Clamp(workspaceWidth - LibrarySplitter.Width - 12 - ReservedPreviewWidth,
+            MinimumWideLibraryWidth, MaximumWideLibraryWidth); // 两侧卡片各留 6 DIP 间距。
+
     private void LibrarySplitter_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        var width = Math.Clamp(LibraryColumnDef.Width.Value + e.HorizontalChange, 240, 560);
+        if (narrowLayout) return;
+        var width = Math.Clamp(LibraryColumnDef.Width.Value + e.HorizontalChange,
+            MinimumWideLibraryWidth, MaximumLibraryWidth(WorkspaceLayout.ActualWidth));
+        if (width == LibraryColumnDef.Width.Value) return;
+        preferredWideLibraryWidth = width;
         LibraryColumnDef.Width = new GridLength(width);
     }
 
@@ -536,9 +642,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void Mode_Checked(object sender, RoutedEventArgs e)
+    private void Mode_Click(object sender, RoutedEventArgs e)
     {
-        if (!applyingState && sender is RadioButton { Tag: string mode }) Command("mode", mode);
+        if (sender is RadioButton { Tag: string mode }) Command("mode", mode);
     }
     private void ViewportOption_Toggled(object sender, RoutedEventArgs e)
     {
@@ -546,7 +652,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     }
     private void Filter_Changed(object sender, TextChangedEventArgs e)
     {
-        if (!applyingState) Command("filter", FilterBox.Text);
+        var text = FilterBox.Text;
+        if (text == lastFilterText) return;
+        lastFilterText = text;
+        if (Viewer?.CoreWebView2 is { } core)
+            Post(core, new { type = "ui-command", command = "filter", value = text, filterEditRevision = ++filterEditRevision });
     }
     private void Champion_Changed(object sender, SelectionChangedEventArgs e)
     {

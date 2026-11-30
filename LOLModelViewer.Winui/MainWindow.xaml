@@ -2,6 +2,7 @@
     x:Class="LOLModelViewer.Winui.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:LOLModelViewer.Winui"
     Title="LOL Model Viewer">
     <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RowSpacing="10" Padding="16">
         <Grid.Resources>
@@ -23,18 +24,20 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="10">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+            <Grid x:Name="HeaderBrand" ColumnSpacing="10">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Image x:Name="Logo" Width="44" Height="44" />
-                <StackPanel VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <local:LayoutWrapPanel Spacing="6">
                         <TextBlock Text="LOL Model Viewer" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Button x:Name="LanguageButton" FontFamily="{x:Bind UiLatinFont, Mode=OneWay}" Content="🌐 Language"
                                 MinHeight="24" Padding="6,2" FontSize="12" VerticalAlignment="Center" Click="Language_Click" />
                         <Button x:Name="AboutButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="关于" IsEnabled="False"
                                 MinHeight="24" Padding="6,2" FontSize="12" VerticalAlignment="Center" Click="About_Click" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    </local:LayoutWrapPanel>
+                    <local:LayoutWrapPanel Spacing="6">
                         <TextBlock x:Name="BrandIdle" Text="未选择客户端目录" FontFamily="{x:Bind UiFont, Mode=OneWay}" Opacity="0.7" FontSize="12" VerticalAlignment="Center" />
                         <Border x:Name="ClientBadge" Visibility="Collapsed" VerticalAlignment="Center" MinHeight="24" Padding="6,2" CornerRadius="4"
                                 Background="{ThemeResource AccentFillColorDefaultBrush}">
@@ -43,17 +46,17 @@
                         <Button x:Name="ClientInfoButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Visibility="Collapsed" Padding="6,2" FontSize="12"
                                 MinHeight="24" VerticalAlignment="Center" VerticalContentAlignment="Center"
                                 Content="ℹ️ 当前客户端信息" Click="ClientInfo_Click" />
-                    </StackPanel>
+                    </local:LayoutWrapPanel>
                 </StackPanel>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            </Grid>
+            <local:LayoutWrapPanel x:Name="HeaderActions" Grid.Column="1" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button x:Name="FontButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🔤 设计字体" Click="Font_Click" IsEnabled="False" />
                 <Button x:Name="ThemeButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🖥️ 跟随系统" Click="Theme_Click" />
                 <Button x:Name="RestoreButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="↩️ 恢复上次客户端" Click="Restore_Click" IsEnabled="False" />
                 <Button x:Name="ChooseButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="📁 选择客户端目录" Click="Choose_Click" Style="{StaticResource AccentButtonStyle}" />
-            </StackPanel>
+            </local:LayoutWrapPanel>
         </Grid>
-        <Grid Grid.Row="1" ColumnSpacing="0">
+        <Grid x:Name="WorkspaceLayout" Grid.Row="1" ColumnSpacing="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LibraryColumnDef" Width="333"/>
                 <ColumnDefinition Width="Auto"/>
@@ -83,29 +86,31 @@
                         <TextBlock x:Name="ModelName" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="ModelSkin" FontFamily="{x:Bind UiFont, Mode=OneWay}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto">
-                        <StackPanel Orientation="Horizontal" Spacing="6" Padding="12,4">
-                            <TextBlock x:Name="SkinLabel" Text="皮肤" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
-                            <ComboBox x:Name="SkinBox" FontFamily="{x:Bind UiFont, Mode=OneWay}" Width="240" IsEnabled="False" SelectionChanged="Skin_Changed" />
+                    <local:LayoutWrapPanel Grid.Row="1" Margin="12,4" Spacing="6">
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SkinLabel" Text="皮肤" FontFamily="{x:Bind UiFont, Mode=OneWay}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="SkinBox" Grid.Column="1" FontFamily="{x:Bind UiFont, Mode=OneWay}" MinWidth="0" MaxWidth="240"
+                                          HorizontalAlignment="Stretch" IsEnabled="False" SelectionChanged="Skin_Changed" />
+                            </Grid>
                             <Border x:Name="ViewModeGroup" CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                                     AutomationProperties.Name="查看模式">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="ColorButton" Content="贴图" Tag="color" GroupName="PreviewMode" IsChecked="True" Checked="Mode_Checked"
+                                <local:LayoutWrapPanel>
+                                    <RadioButton x:Name="ColorButton" Content="贴图" Tag="color" GroupName="PreviewMode" IsChecked="True" Click="Mode_Click"
                                                  FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" CornerRadius="3,0,0,3" BorderThickness="0" />
-                                    <RadioButton x:Name="WhiteButton" Content="白模" Tag="white" GroupName="PreviewMode" Checked="Mode_Checked"
+                                    <RadioButton x:Name="WhiteButton" Content="白模" Tag="white" GroupName="PreviewMode" Click="Mode_Click"
                                                  FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
-                                    <RadioButton x:Name="WireButton" Content="线框" Tag="wire" GroupName="PreviewMode" Checked="Mode_Checked"
+                                    <RadioButton x:Name="WireButton" Content="线框" Tag="wire" GroupName="PreviewMode" Click="Mode_Click"
                                                  FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
-                                    <RadioButton x:Name="TripleXButton" Content="三栏左右" Tag="triple-x" GroupName="PreviewMode" Checked="Mode_Checked"
+                                    <RadioButton x:Name="TripleXButton" Content="三栏左右" Tag="triple-x" GroupName="PreviewMode" Click="Mode_Click"
                                                  FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" BorderThickness="1,0,0,0" />
-                                    <RadioButton x:Name="TripleYButton" Content="三栏上下" Tag="triple-y" GroupName="PreviewMode" Checked="Mode_Checked"
+                                    <RadioButton x:Name="TripleYButton" Content="三栏上下" Tag="triple-y" GroupName="PreviewMode" Click="Mode_Click"
                                                  FontFamily="{x:Bind UiFont, Mode=OneWay}" Style="{StaticResource ModeSegmentStyle}" CornerRadius="0,3,3,0" BorderThickness="1,0,0,0" />
-                                </StackPanel>
+                                </local:LayoutWrapPanel>
                             </Border>
                             <ToggleButton x:Name="PosterButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🖼️ 原画" IsEnabled="False" Click="Poster_Click" />
                             <Button x:Name="ResetButton" FontFamily="{x:Bind UiFont, Mode=OneWay}" Content="🔄 重置视角" IsEnabled="False" Click="Reset_Click" />
-                        </StackPanel>
-                    </ScrollViewer>
+                    </local:LayoutWrapPanel>
                     <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto">
                         <StackPanel Orientation="Horizontal" Spacing="12" Padding="12,0,12,2">
                             <StackPanel Orientation="Horizontal" Spacing="6">
