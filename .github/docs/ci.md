@@ -25,7 +25,7 @@ npm --prefix LOLModelViewer.Webui run build
 ./.github/scripts/package-winui.ps1
 ```
 
-便携 ZIP、EXE 安装包和 SHA-256 校验文件输出到 `artifacts/`。校验文件仅保留在 Actions Artifact，Release 附件可用 GitHub 的 `digest` 校验。首次安装可选择可写目录，覆盖升级沿用原目录并保留 WebView2 数据；手动解压的旧 ZIP 不会被识别为已安装。完整解压 ZIP 后运行 `LOLModelViewer.Winui.exe`。若提示缺少预览界面，检查 `LOLModelViewer.Webui/dist/index.html` 是否已生成。构建产物不包含游戏资源。
+便携 ZIP、EXE 安装包和 SHA-256 校验文件输出到 `artifacts/`。校验文件仅保留在 Actions Artifact，Release 附件可用 GitHub 的 `digest` 校验。首次安装可选择可写目录，覆盖升级沿用原目录并保留 WebView2 数据；安装向导默认勾选「创建桌面快捷方式」，也可取消；手动解压的旧 ZIP 不会被识别为已安装。完整解压 ZIP 后运行 `LOLModelViewer.Winui.exe`。若提示缺少预览界面，检查 `LOLModelViewer.Webui/dist/index.html` 是否已生成。构建产物不包含游戏资源。
 
 ## GitHub Pages 部署
 

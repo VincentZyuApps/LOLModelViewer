@@ -25,7 +25,7 @@ npm --prefix LOLModelViewer.Webui run build
 ./.github/scripts/package-winui.ps1
 ```
 
-The portable ZIP, EXE installer, and SHA-256 checksums are written to `artifacts/`. Checksum files stay in the Actions artifact; GitHub provides a `digest` for each Release asset. Choose a writable folder on first install. Upgrades reuse that folder and keep WebView2 data. Extracted ZIP copies are not detected as installations. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
+The portable ZIP, EXE installer, and SHA-256 checksums are written to `artifacts/`. Checksum files stay in the Actions artifact; GitHub provides a `digest` for each Release asset. Choose a writable folder on first install. Upgrades reuse that folder and keep WebView2 data. The installer creates a desktop shortcut by default; untick it to skip. Extracted ZIP copies are not detected as installations. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
 
 ## GitHub Pages Deployment
 
