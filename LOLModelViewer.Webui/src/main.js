@@ -6,6 +6,9 @@ import { championNames, englishLocales, openGameData, skinOptions } from './core
 import { authorizeFolder, readSavedFolder, saveFolder } from './core/saved-folder.js';
 import { decodeTexture } from './core/textures.js';
 import { Viewport } from './viewport.js';
+import { connectNativeUi } from './native-ui.js';
+
+if (window.chrome?.webview) document.documentElement.classList.add('native-shell');
 
 const $ = (id) => document.getElementById(id);
 const ui = Object.fromEntries(['theme', 'choose-dir', 'restore-folder', 'folder-files', 'source', 'library', 'library-count', 'filter', 'skin', 'reset', 'view-modes', 'empty', 'empty-title', 'empty-note', 'status', 'stats', 'warnings', 'warning-list', 'poster', 'poster-image', 'poster-toggle', 'viewport'].map((id) => [id, $(id)]));
@@ -368,6 +371,7 @@ systemTheme.addEventListener('change', () => { if (themeMode === 'system') apply
 applyTheme();
 if (viewportError) status(viewportError, true);
 if (native) {
+  connectNativeUi(native, (option, enabled) => viewport?.setOption(option, enabled));
   native.addEventListener('message', ({ data }) => {
     if (data.type === 'folder-state') {
       nativeSaved = data.saved;

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/artifacts/
 .venv/
 temp/
 *.local

@@ -1,0 +1,80 @@
+export function connectNativeUi(native, setViewportOption) {
+  const get = (id) => document.getElementById(id);
+  let scheduled = false;
+  function sendState() {
+    scheduled = false;
+    const library = get('library');
+    const skin = get('skin');
+    const details = get('model-info');
+    native.postMessage({
+      action: 'ui-state',
+      source: get('source').textContent,
+      count: get('library-count').textContent,
+      filterEnabled: !get('filter').disabled,
+      chooseEnabled: !get('choose-dir').disabled,
+      restoreEnabled: !get('restore-folder').disabled,
+      champions: [...library.querySelectorAll('button')].map((button) => ({
+        id: button.dataset.champion,
+        name: button.childNodes[0]?.textContent ?? '',
+        title: button.querySelector('.alias')?.textContent ?? '',
+        selected: button.getAttribute('aria-current') === 'true',
+      })),
+      skins: [...skin.options].map((option) => ({ id: option.value, name: option.textContent })),
+      skin: skin.value,
+      skinEnabled: !skin.disabled,
+      modelName: get('model-name').textContent,
+      modelSkin: get('model-skin').textContent,
+      status: get('status').textContent,
+      error: get('status').dataset.error === 'true',
+      stats: get('stats').textContent,
+      detailsVisible: !details.hidden,
+      details: get('model-facts').innerText,
+      textures: get('texture-list').innerText,
+      warnings: get('warning-list').innerText,
+      mode: get('view-modes').querySelector('[aria-pressed=true]')?.dataset.mode,
+      posterEnabled: !get('poster-toggle').disabled,
+      posterVisible: !get('poster').hidden,
+      resetEnabled: !get('reset').disabled,
+      theme: document.documentElement.dataset.theme,
+      themeLabel: get('theme').textContent,
+    });
+  }
+  const schedule = () => {
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(sendState);
+    }
+  };
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body, {
+    subtree: true, childList: true, attributes: true, characterData: true,
+  });
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  native.addEventListener('message', ({ data }) => {
+    if (data.type !== 'ui-command') return;
+    switch (data.command) {
+      case 'pick': get('choose-dir').click(); break;
+      case 'restore': get('restore-folder').click(); break;
+      case 'theme': get('theme').click(); break;
+      case 'reset': get('reset').click(); break;
+      case 'poster': get('poster-toggle').click(); break;
+      case 'viewport-option': setViewportOption(data.value, data.enabled === true); break;
+      case 'filter':
+        get('filter').value = data.value;
+        get('filter').dispatchEvent(new Event('input', { bubbles: true }));
+        break;
+      case 'champion':
+        [...get('library').querySelectorAll('button')].find((button) => button.dataset.champion === data.value)?.click();
+        break;
+      case 'skin':
+        get('skin').value = data.value;
+        get('skin').dispatchEvent(new Event('change', { bubbles: true }));
+        break;
+      case 'mode':
+        [...get('view-modes').children].find((button) => button.dataset.mode === data.value)?.click();
+        break;
+    }
+    schedule();
+  });
+  schedule();
+}

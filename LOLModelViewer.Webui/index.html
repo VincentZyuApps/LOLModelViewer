@@ -12,8 +12,8 @@
       <div class="brand"><img src="./brand/helm-header.png" width="45" height="45" alt=""><div><h1>LOL Model Viewer</h1><p>本地英雄与皮肤预览</p></div></div>
       <div class="header-actions">
         <button type="button" id="theme" class="theme" title="切换主题" aria-label="切换主题">🖥️ 跟随系统</button>
-        <button type="button" id="restore-folder" disabled title="尚未记住客户端目录">恢复上次客户端</button>
-        <button type="button" class="primary" id="choose-dir" title="选择包含 Game 的游戏安装根目录，不是启动器目录">选择客户端目录</button>
+        <button type="button" id="restore-folder" disabled title="尚未记住客户端目录">↩️ 恢复上次客户端</button>
+        <button type="button" class="primary" id="choose-dir" title="选择包含 Game 的游戏安装根目录，不是启动器目录">📁 选择客户端目录</button>
         <input type="file" id="folder-files" webkitdirectory hidden>
       </div>
     </header>
@@ -38,17 +38,17 @@
               <button type="button" data-mode="triple-x" aria-pressed="false">三栏左右</button>
               <button type="button" data-mode="triple-y" aria-pressed="false">三栏上下</button>
             </div>
-            <button type="button" id="poster-toggle" aria-pressed="false" disabled>原画</button>
-            <button type="button" id="reset" title="重置视角" disabled>重置视角</button>
+            <button type="button" id="poster-toggle" aria-pressed="false" disabled>🖼️ 原画</button>
+            <button type="button" id="reset" title="重置视角" disabled>🔄 重置视角</button>
           </div>
         </div>
         <div class="stage" id="stage">
           <div id="viewport" aria-label="三维视口">
             <div class="comparison-labels" aria-hidden="true"><span>白模</span><span>贴图</span><span>线框</span></div>
           </div>
-          <div id="empty" class="empty"><strong id="empty-title">选择客户端目录开始</strong><span id="empty-note">支持国服 WeGame 与国际服。</span></div>
+          <div id="empty" class="empty"><strong id="empty-title">选择客户端目录开始</strong><span id="empty-note">支持国服和国际服</span></div>
           <figure id="poster" hidden><img id="poster-image" alt=""></figure>
-          <div class="mouse-help" aria-hidden="true">左键旋转 <b>·</b> 右键平移 <b>·</b> 滚轮缩放</div>
+          <div class="mouse-help">左键拖动平移 <b>·</b> 中键拖动旋转 <b>·</b> 滚轮缩放</div>
         </div>
         <div class="status-bar"><span id="status" role="status" aria-live="polite">只在当前浏览器读取文件</span></div>
         <details id="model-info" hidden>

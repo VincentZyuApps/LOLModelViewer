@@ -8,7 +8,8 @@
   --on-accent:#20170d;
   /* 标题字体：拉丁走 Cinzel，汉字自动回退到 Noto Serif SC；说明性小字仍用系统黑体。 */
   --font-display:"Cinzel Variable","Noto Serif SC Variable","Noto Serif SC",Georgia,"Times New Roman","Songti SC",SimSun,serif;
-  font:14px/1.5 "Segoe UI Variable","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --font-ui:"Segoe UI Variable","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  font:14px/1.5 var(--font-ui);
 }
 :root[data-theme=dark]{
   color-scheme:dark;
@@ -44,6 +45,8 @@ main{height:auto;min-height:0;grid-template-rows:minmax(0,1fr)}
 #library{flex:1 1 0;min-height:0;overscroll-behavior:contain}
 .library-head,.library-count,.toolbar,.status-bar{flex:none}
 .stage{flex:1 1 0;min-height:0}
+.stage .mouse-help{right:auto;left:12px;max-width:calc(100% - 24px)}
+@media(max-width:760px){.stage .mouse-help{left:6px;max-width:calc(100% - 12px)}}
 .view-actions,.header-actions{flex-wrap:wrap}
 #view-modes{max-width:100%;flex-wrap:wrap}
 .comparison-labels{display:none;position:absolute;inset:0;pointer-events:none;font-size:11px;color:var(--muted)}
@@ -109,3 +112,12 @@ select:hover:not(:disabled),button:hover:not(:disabled):not(.segmented button){b
     #model-info[open] .model-info-body{transform:translateY(0)}
   }
 }
+
+/* WinUI provides the surrounding controls; WebView2 renders only the preview. */
+.native-shell:root{--font-display:var(--font-ui)}
+.native-shell body{display:block;height:100vh;overflow:hidden}
+.native-shell .app-header,.native-shell .library,.native-shell .toolbar,
+.native-shell .model-heading,.native-shell .status-bar,.native-shell #model-info,
+.native-shell footer{display:none}
+.native-shell main,.native-shell .workspace{display:block;width:100%;height:100%;padding:0;border:0;border-radius:0;overflow:hidden}
+.native-shell .stage{width:100%;height:100%;min-height:0}

@@ -1,28 +1,74 @@
 # LOL Model Viewer
 
-本地英雄联盟模型和原画查看器。WebUI 与 WinUI 使用同一套解析和渲染代码，支持从国服 WeGame 或国际服客户端读取英雄、皮肤、贴图和原画。当前为静态模型预览，不播放动画，不连接游戏进程，不上传、不修改、不提供素材导出。
+<p align="center">
+  <img src="LOLModelViewer.Webui/public/brand/helm-transparent.png" alt="LOL Model Viewer 标志" width="150">
+</p>
 
-## WebUI
+在本机预览《英雄联盟》的英雄模型、皮肤、贴图和原画。WebUI 与 WinUI 共用资源解析和 3D 渲染代码，只读取用户主动选择的客户端目录，不需要运行游戏。
 
-需要 Node.js 20.19+（20.x）或 22.12+。用 Chrome 或 Edge 打开命令输出的本地地址：
+**[打开在线 WebUI](https://vincentzyuapps.github.io/LOLModelViewer/)** · **[从源码运行 WinUI](#winui-桌面版)** · **[反馈问题](https://github.com/VincentZyuApps/LOLModelViewer/issues)**
+
+> [!TIP]
+> 目前重点适配和验证英雄联盟国服（WeGame），因为作者只玩国服。国际服可以尝试，但兼容性尚未全面验证。
+
+## 主要功能
+
+- 按中英文名称搜索英雄；本地语言资源可用时，显示英雄称号和皮肤名称。
+- 在贴图、白模、线框之间切换，或用「三栏左右 / 三栏上下」同步对比三种效果。
+- 查看本地原画；展开「模型信息」可查看顶点数、三角面数、贴图和读取提示。
+- 记住最近一次成功加载的客户端目录，支持启动时尝试恢复，也可手动重试。
+- 两端均支持跟随系统、浅色和深色主题；WinUI 使用原生控件与系统字体，标题栏同步主题。
+
+## 界面预览
+
+### WebUI
+
+待补充 WebUI 截图。
+
+### WinUI
+
+待补充 WinUI 截图。
+
+## 快速上手
+
+1. 用 Chrome 或 Edge 打开 [在线 WebUI](https://vincentzyuapps.github.io/LOLModelViewer/)，或启动 WinUI 桌面版。
+2. 点击「选择客户端目录」，选含有 `Game\DATA\FINAL\Champions` 的**游戏安装根目录**，不要选 WeGame 或 Riot 启动器目录。
+
+   作者本机的安装路径示例（请按实际安装位置选择）：
+
+   - 国服（WeGame）：`G:\WeGameApps\lol`
+   - 国际服（Riot）：`G:\GGames\Riot Games\League of Legends`
+3. 从左侧选择英雄，再在视口上方切换皮肤和显示模式。有本地原画时，「原画」按钮会启用。
+
+也可以直接选 `Champions` 目录预览模型，但这样无法索引目录外的皮肤名称和原画。WebUI 若提示重新授权，点击「恢复上次客户端」即可重试。
+
+| 视口操作 | 鼠标 |
+| --- | --- |
+| 旋转 | 按住中键拖动 |
+| 平移 | 左键拖动，或按住 `Shift` 和中键拖动 |
+| 缩放 | 滚轮 |
+| 回到默认视角 | 点击「重置视角」 |
+
+三栏共用相机，操作任一栏都会同步更新另外两栏。
+
+## WebUI 本地开发
+
+在线版无需安装 Node.js。从源码运行需要 Node.js 20.19+（20.x）或 22.12+，以及 npm：
 
 ```powershell
-Set-Location LOLModelViewer.Webui
-npm ci
-npm run dev
+git clone https://github.com/VincentZyuApps/LOLModelViewer.git
+Set-Location lol-model-viewer
+npm --prefix LOLModelViewer.Webui ci
+npm --prefix LOLModelViewer.Webui run dev
 ```
 
-点「选择客户端目录」，选包含 `Game\DATA\FINAL\Champions` 的游戏安装根目录，而不是启动器目录。也可以直接选 `Champions`，但这种选法不会索引客户端的皮肤名称和原画。
+打开 <http://127.0.0.1:20091/>。推荐 Chrome 或 Edge：目录记忆和恢复依赖浏览器的目录授权接口，3D 预览需要 WebGL 2。
 
-查看器只记住最近一次成功加载的客户端目录，不区分国服或国际服。下次启动会尝试自动恢复，也可以点「恢复上次客户端」手动重试。WebUI 需要浏览器支持目录句柄；浏览器要求重新授权时，点恢复按钮授权。
+## WinUI 桌面版
 
-选择英雄后切换皮肤，可用贴图、白模、线框单栏预览，也可通过「三栏左右」或「三栏上下」同时对比三种效果。三栏同步旋转、平移和缩放。有原画的皮肤会启用「原画」按钮，再点一次或切换查看模式即可返回模型。没有附加资源时，仍可预览模型并以皮肤编号区分。
+可从 [GitHub Releases](https://github.com/VincentZyuApps/LOLModelViewer/releases) 下载 Windows x64 便携版，完整解压后运行 `LOLModelViewer.Winui.exe`。运行需要 Windows 10 2004 或更新版本（x64）和 Edge WebView2 运行时。
 
-右上角的主题按钮在「跟随系统 / 浅色模式 / 深色模式」之间循环，默认跟随系统，选择会保存在当前浏览器。
-
-## WinUI
-
-需要 Windows 10 2004 或更新版本、Edge WebView2 运行时；从源码构建还需要 .NET 10 SDK。在项目根目录执行：
+从源码构建还需要 .NET 10 SDK，以及上文的 Node.js 和 npm。在克隆后的仓库根目录执行：
 
 ```powershell
 npm --prefix LOLModelViewer.Webui ci
@@ -30,8 +76,60 @@ npm --prefix LOLModelViewer.Webui run build
 dotnet run --project LOLModelViewer.Winui -p:Platform=x64
 ```
 
-WinUI 在窗口内加载随应用打包的查看器界面，不启动本地 HTTP 服务。使用与 WebUI 相同的目录选择流程。
+WinUI 用原生控件承载英雄列表、工具栏和详情面板；只有模型与原画视口使用 WebView2。预览代码随应用一同构建，不启动本地 HTTP 服务，也不依赖 GitHub Pages。
 
-## 仓库与发布边界
+## 技术栈与依赖
 
-GitHub 仓库和发布包只包含查看器代码及其运行依赖，不包含任何游戏包、模型、贴图、图标、原画、音频或客户端文件。测试使用自行构造的数据；实机验证只读取本机安装。不要把游戏目录放进仓库或打包目录。
+每张表同时列出平台能力与直接依赖。包版本以 [package.json](LOLModelViewer.Webui/package.json) 和 [WinUI 项目文件](LOLModelViewer.Winui/LOLModelViewer.Winui.csproj) 为准，不展开传递依赖。
+
+### WebUI
+
+| 徽章 | 技术或依赖 | 版本或兼容范围 | 用途 |
+| --- | --- | --- | --- |
+| ![JavaScript](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black) | JavaScript | ES Modules | 界面、资源索引和模型解析 |
+| ![Node.js](https://img.shields.io/badge/Node.js-20%20%2F%2022%2B-339933?logo=nodedotjs&logoColor=white) | Node.js / `node:test` | `^20.19.0 \|\| >=22.12.0` | 本地构建与内置测试运行器 |
+| ![WebGL](https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white) | WebGL | 2.0 | 浏览器与 WebView2 的 GPU 预览 |
+| ![File System Access API](https://img.shields.io/badge/File%20System-Access%20API-4285F4?logo=googlechrome&logoColor=white) | File System Access API | 推荐 Chrome / Edge | 读取用户授权的本机目录并恢复目录句柄 |
+| ![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white) | `three` | `0.187.0` | 场景、材质、相机和同步三栏渲染 |
+| ![Cinzel](https://img.shields.io/badge/Cinzel-Variable-B99A60) | `@fontsource-variable/cinzel` | `^5.3.0` | 独立 WebUI 的拉丁字母标题字体 |
+| ![Noto Serif SC](https://img.shields.io/badge/Noto%20Serif%20SC-Variable-B99A60) | `@fontsource-variable/noto-serif-sc` | `^5.3.1` | 独立 WebUI 的简体中文标题字体 |
+| ![fzstd](https://img.shields.io/badge/fzstd-Zstandard-4263EB) | `fzstd` | `0.1.1` | 解压 WAD 中使用 Zstandard 压缩的条目 |
+| ![xxHash](https://img.shields.io/badge/xxHash-WASM-654FF0?logo=webassembly&logoColor=white) | `xxhash-wasm` | `1.1.0` | 计算 WAD 资源路径哈希 |
+| ![Texture decoder](https://img.shields.io/badge/Texture%20decoder-WASM-654FF0?logo=webassembly&logoColor=white) | `texture2ddecoder-wasm` | `1.2.2` | 解码受支持的 BC1、BC3、BC5、BC7 贴图 |
+| ![Vite](https://img.shields.io/badge/Vite-8.4.0-646CFF?logo=vite&logoColor=white) | `vite` | `8.4.0` | 本地开发服务器与静态站点构建 |
+
+### WinUI
+
+| 徽章 | 技术或依赖 | 版本或目标 | 用途 |
+| --- | --- | --- | --- |
+| ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) | C# / .NET | `.NET 10`、`win-x64` | 桌面窗口、原生目录选择与视口桥接 |
+| ![WinUI](https://img.shields.io/badge/WinUI-3-0078D4) | WinUI 3 | Windows 10 2004 或更新版本 | Fluent 界面、系统字体与主题切换 |
+| ![WebView2](https://img.shields.io/badge/WebView2-Edge%20Runtime-0078D4) | Edge WebView2 | 需安装 WebView2 运行时 | 在桌面窗口中运行共享的 Three.js / WebGL 2 视口 |
+| ![Windows App SDK](https://img.shields.io/badge/Windows%20App%20SDK-2.4.0-0078D4) | `Microsoft.WindowsAppSDK` | `2.4.0` | WinUI 3 控件与 Windows 应用 API |
+
+WinUI 项目未单独声明 NuGet 开发或测试包；共享逻辑的测试由 Node.js 内置的 `node:test` 运行。
+
+## 构建与部署
+
+- **WinUI**：推送版本标签后自动构建 Windows x64 便携包并发布 GitHub Release。
+- **WebUI**：推送到 `main` 后由 GitHub Actions 自动部署到 GitHub Pages。
+
+构建命令、触发条件与排查方法见 [CI 与发布说明](./CI.md) · [English](./CI.en.md)。
+
+## 常见问题
+
+- **提示找不到英雄资源**：检查所选目录下是否有 `Game\DATA\FINAL\Champions`，以及其中是否有 `*.wad.client` 文件。
+- **只有皮肤编号或没有原画**：先尝试重新选择完整的游戏安装根目录。语言包、原画缺失或当前版本不兼容时，仍可能只显示编号或模型。
+- **提示无法启动 WebGL 2**：检查 Chrome 或 Edge 的图形加速设置；WinUI 也需要系统能运行 WebView2 和 WebGL 2。
+
+## 使用边界与声明
+
+- **用途**：本项目只做静态预览，不播放动画，不连接游戏进程，不修改客户端，也不提供素材导出或再分发功能。
+- **本地读取**：游戏资源仅从用户选择的本机目录读取，不上传。GitHub Pages 托管的是查看器界面与运行依赖，不托管游戏资源。
+- **分发边界**：仓库及发布产物不包含游戏二进制文件、资源包、模型、贴图、原画或音频。请仅使用自己有权访问的本机安装，不要把客户端文件提交到仓库或放进打包目录。
+
+本项目是非官方工具，与 Riot Games 或腾讯没有隶属、赞助、认可或合作关系。《英雄联盟》的名称、商标及游戏资源归其各自权利人所有。使用本工具不代表取得游戏素材的发布或再分发许可；本说明不构成法律意见。
+
+## 参考与致谢
+
+文档结构和界面设计参考了同组织的 [Sky Model Viewer](https://github.com/VincentZyuApps/SkyModelViewerWinuiAndWebui)。两个项目的解析与渲染实现不同，依赖、构建和发布规则以各自仓库为准。

@@ -1,0 +1,2 @@
+*.ps1 linguist-language=PowerShell linguist-detectable=true
+*.xaml linguist-language=XAML linguist-detectable=true

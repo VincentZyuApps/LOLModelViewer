@@ -1,5 +1,9 @@
 using System.Text.Json;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Windows.Storage.Pickers;
 
@@ -14,8 +18,40 @@ public sealed partial class MainWindow : Window
         "LOLModelViewer", "last-client.txt");
     private string? savedFolder;
     private (int Id, string Path)? pendingFolder;
+    private bool applyingState;
+    private string? championSnapshot;
+    private string? skinSnapshot;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        Root.ActualThemeChanged += (_, _) => ApplyTitleBarTheme();
+        ApplyTitleBarTheme();
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1300, 850));
+        var brand = Path.Combine(AppContext.BaseDirectory, "Webui", "brand");
+        if (File.Exists(Path.Combine(brand, "helm.ico"))) AppWindow.SetIcon(Path.Combine(brand, "helm.ico"));
+        if (File.Exists(Path.Combine(brand, "helm-header.png"))) Logo.Source = new BitmapImage(new Uri(Path.Combine(brand, "helm-header.png")));
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported()) return;
+
+        var dark = Root.ActualTheme == ElementTheme.Dark;
+        static Windows.UI.Color Gray(byte value) => Windows.UI.Color.FromArgb(255, value, value, value);
+        var background = Gray(dark ? (byte)32 : (byte)249);
+        var foreground = Gray(dark ? (byte)245 : (byte)26);
+        var inactive = Gray(dark ? (byte)153 : (byte)102);
+        var bar = AppWindow.TitleBar;
+        bar.BackgroundColor = bar.InactiveBackgroundColor = background;
+        bar.ForegroundColor = foreground;
+        bar.InactiveForegroundColor = inactive;
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = background;
+        bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = foreground;
+        bar.ButtonInactiveForegroundColor = inactive;
+        bar.ButtonHoverBackgroundColor = Gray(dark ? (byte)50 : (byte)232);
+        bar.ButtonPressedBackgroundColor = Gray(dark ? (byte)65 : (byte)216);
+    }
 
     private async void OnViewerLoaded(object sender, RoutedEventArgs args)
     {
@@ -63,8 +99,14 @@ public sealed partial class MainWindow : Window
             using var message = JsonDocument.Parse(args.WebMessageAsJson);
             var body = message.RootElement;
             var action = body.GetProperty("action").GetString();
+            if (action == "ui-state")
+            {
+                ApplyState(body);
+                return;
+            }
             if (action == "ready")
             {
+                ArrowsSwitch.IsEnabled = InvertHorizontalSwitch.IsEnabled = InvertVerticalSwitch.IsEnabled = true;
                 Post(core, new { type = "folder-state", saved = savedFolder is not null });
                 return;
             }
@@ -133,6 +175,110 @@ public sealed partial class MainWindow : Window
         };
         return candidates.Any(path => Directory.Exists(path)
             && Directory.EnumerateFiles(path, "*.wad.client").Any());
+    }
+
+    private void ApplyState(JsonElement state)
+    {
+        static string Text(JsonElement item, string key) =>
+            item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+        static bool Flag(JsonElement item, string key) =>
+            item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.True;
+
+        applyingState = true;
+        try
+        {
+            SourceText.Text = Text(state, "source");
+            CountText.Text = Text(state, "count");
+            FilterBox.IsEnabled = Flag(state, "filterEnabled");
+            ChooseButton.IsEnabled = Flag(state, "chooseEnabled");
+            RestoreButton.IsEnabled = Flag(state, "restoreEnabled");
+            ThemeButton.Content = Text(state, "themeLabel");
+            Root.RequestedTheme = Text(state, "theme") == "dark" ? ElementTheme.Dark : ElementTheme.Light;
+            ModelName.Text = Text(state, "modelName");
+            ModelSkin.Text = Text(state, "modelSkin");
+            StatusText.Text = Text(state, "status");
+            StatsText.Text = Text(state, "stats");
+            InfoExpander.Visibility = Flag(state, "detailsVisible") ? Visibility.Visible : Visibility.Collapsed;
+            FactsText.Text = Text(state, "details");
+            TexturesText.Text = Text(state, "textures");
+            WarningsText.Text = Text(state, "warnings");
+            SkinBox.IsEnabled = Flag(state, "skinEnabled");
+            PosterButton.IsEnabled = Flag(state, "posterEnabled");
+            PosterButton.IsChecked = Flag(state, "posterVisible");
+            ResetButton.IsEnabled = Flag(state, "resetEnabled");
+            var modeButton = Text(state, "mode") switch
+            {
+                "color" => ColorButton,
+                "white" => WhiteButton,
+                "wire" => WireButton,
+                "triple-x" => TripleXButton,
+                "triple-y" => TripleYButton,
+                _ => null,
+            };
+            if (modeButton is not null) modeButton.IsChecked = true;
+
+            var champions = state.GetProperty("champions");
+            var championsJson = champions.GetRawText();
+            if (championSnapshot != championsJson)
+            {
+                championSnapshot = championsJson;
+                ChampionList.Items.Clear();
+                foreach (var champion in champions.EnumerateArray())
+                {
+                    var panel = new StackPanel();
+                    panel.Children.Add(new TextBlock { Text = Text(champion, "name"), TextWrapping = TextWrapping.Wrap });
+                    var title = Text(champion, "title");
+                    if (title.Length > 0) panel.Children.Add(new TextBlock { Text = title, FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+                    var item = new ListViewItem { Tag = Text(champion, "id"), Content = panel };
+                    ChampionList.Items.Add(item);
+                    if (Flag(champion, "selected")) ChampionList.SelectedItem = item;
+                }
+            }
+
+            var skins = state.GetProperty("skins");
+            var skinsJson = skins.GetRawText();
+            if (skinSnapshot != skinsJson)
+            {
+                skinSnapshot = skinsJson;
+                SkinBox.Items.Clear();
+                foreach (var skin in skins.EnumerateArray())
+                    SkinBox.Items.Add(new ComboBoxItem { Tag = Text(skin, "id"), Content = Text(skin, "name") });
+            }
+            var selectedSkin = Text(state, "skin");
+            SkinBox.SelectedItem = SkinBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == selectedSkin);
+        }
+        finally { applyingState = false; }
+    }
+
+    private void Command(string command, string? value = null, bool? enabled = null)
+    {
+        if (Viewer?.CoreWebView2 is { } core) Post(core, new { type = "ui-command", command, value, enabled });
+    }
+
+    private void Choose_Click(object sender, RoutedEventArgs e) => Command("pick");
+    private void Restore_Click(object sender, RoutedEventArgs e) => Command("restore");
+    private void Theme_Click(object sender, RoutedEventArgs e) => Command("theme");
+    private void Reset_Click(object sender, RoutedEventArgs e) => Command("reset");
+    private void Poster_Click(object sender, RoutedEventArgs e) => Command("poster");
+    private void Mode_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!applyingState && sender is RadioButton { Tag: string mode }) Command("mode", mode);
+    }
+    private void ViewportOption_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch { Tag: string option } toggle) Command("viewport-option", option, toggle.IsOn);
+    }
+    private void Filter_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!applyingState) Command("filter", FilterBox.Text);
+    }
+    private void Champion_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!applyingState && ChampionList.SelectedItem is ListViewItem item) Command("champion", (string)item.Tag);
+    }
+    private void Skin_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!applyingState && SkinBox.SelectedItem is ComboBoxItem item && SkinBox.IsEnabled) Command("skin", (string)item.Tag);
     }
 
     private void EndFolder(CoreWebView2 core, int id, string? error = null)

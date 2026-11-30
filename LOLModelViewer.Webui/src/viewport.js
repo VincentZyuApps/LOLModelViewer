@@ -4,6 +4,48 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const comparisonModes = ['white', 'color', 'wire'];
 const compares = (mode) => mode === 'triple-x' || mode === 'triple-y';
 
+export class ViewportOrbitControls extends OrbitControls {
+  invertHorizontal = false;
+  invertVertical = false;
+
+  _handleMouseMoveRotate(event) {
+    const { clientX, clientY } = event;
+    if (!this.invertHorizontal && !this.invertVertical) return super._handleMouseMoveRotate(event);
+    // 镜像这一帧的位移，不改下一帧用于计算位移的真实鼠标坐标。
+    super._handleMouseMoveRotate({
+      clientX: this.invertHorizontal ? 2 * this._rotateStart.x - clientX : clientX,
+      clientY: this.invertVertical ? 2 * this._rotateStart.y - clientY : clientY,
+    });
+    this._rotateStart.set(clientX, clientY);
+  }
+}
+
+function createDirectionArrows() {
+  const group = new T.Group();
+  for (const [direction, color] of [
+    [[1, 0, 0], 0xe44a4a], [[0, 1, 0], 0x43b754], [[0, 0, 1], 0x4287de],
+  ]) {
+    const arrow = new T.ArrowHelper(new T.Vector3(...direction), new T.Vector3(), 1.25, color, 0.24, 0.14);
+    for (const part of [arrow.line, arrow.cone]) {
+      part.material.depthTest = false;
+      part.material.depthWrite = false;
+      part.renderOrder = 1;
+    }
+    group.add(arrow);
+  }
+  group.visible = false;
+  return group;
+}
+
+export function configureViewportMouse(controls, canvas) {
+  controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.ROTATE, RIGHT: null };
+  const preventAutoScroll = (event) => {
+    if (event.button === 1) event.preventDefault();
+  };
+  canvas.addEventListener('mousedown', preventAutoScroll);
+  canvas.addEventListener('auxclick', preventAutoScroll);
+}
+
 export function previewPanels(width, height, mode) {
   if (!compares(mode)) return [{ x: 0, y: 0, width, height, mode }];
   const horizontal = mode === 'triple-x';
@@ -26,13 +68,17 @@ export class Viewport {
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.domElement.setAttribute('aria-label', '模型画布');
     element.append(this.renderer.domElement);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = new ViewportOrbitControls(this.camera, this.renderer.domElement);
+    configureViewportMouse(this.controls, this.renderer.domElement);
     this.controls.zoomToCursor = true;
     this.controls.enableDamping = true;
     this.scene.add(new T.HemisphereLight(0xffffff, 0x8e9aaf, 2.1));
     const light = new T.DirectionalLight(0xffffff, 2.4);
     light.position.set(4, 7, 5);
     this.scene.add(light);
+    this.directionArrows = createDirectionArrows();
+    this.showArrows = false;
+    this.scene.add(this.directionArrows);
     this.mode = 'color';
     this.panels = [];
     new ResizeObserver(() => {
@@ -79,6 +125,7 @@ export class Viewport {
 
   clear() {
     delete this.element.dataset.loaded;
+    this.directionArrows.visible = false;
     if (!this.mesh) return;
     this.scene.remove(this.mesh, this.grid);
     this.mesh.geometry.dispose();
@@ -149,6 +196,8 @@ export class Viewport {
     this.scene.add(this.mesh);
     this.span = Math.max(0.05, ...box.getSize(new T.Vector3()).toArray());
     this.radius = Math.max(0.025, box.getBoundingSphere(new T.Sphere()).radius);
+    this.directionArrows.scale.setScalar(this.radius);
+    this.directionArrows.visible = this.showArrows;
     this.floor = box.min.y + this.mesh.position.y - this.span * 0.012;
     this.addGrid();
     this.element.dataset.loaded = 'true';
@@ -161,6 +210,17 @@ export class Viewport {
     this.element.dataset.layout = mode;
     this.controls.zoomToCursor = !compares(mode);
     this.updatePanels();
+  }
+
+  setOption(option, enabled) {
+    if (option === 'arrows') {
+      this.showArrows = enabled;
+      this.directionArrows.visible = enabled && !!this.mesh;
+    } else if (option === 'invertHorizontal') {
+      this.controls.invertHorizontal = enabled;
+    } else if (option === 'invertVertical') {
+      this.controls.invertVertical = enabled;
+    }
   }
 
   reset() {

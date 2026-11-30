@@ -1,6 +1,89 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { previewPanels, Viewport } from '../src/viewport.js';
+import { PerspectiveCamera } from 'three';
+import { configureViewportMouse, previewPanels, Viewport, ViewportOrbitControls } from '../src/viewport.js';
+
+test('左键和 Shift + 中键平移，中键旋转，滚轮缩放', () => {
+  const camera = new PerspectiveCamera(37, 1);
+  camera.position.set(0, 0, 5);
+  const canvas = Object.assign(new EventTarget(), {
+    style: {}, clientHeight: 400, setPointerCapture() {}, releasePointerCapture() {},
+    ownerDocument: new EventTarget(),
+  });
+  const controls = new ViewportOrbitControls(camera, canvas);
+  configureViewportMouse(controls, canvas);
+
+  const fire = (type, fields, target = canvas) =>
+    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), fields));
+  const drag = (button, shiftKey = false) => {
+    const fields = { pointerId: 1, pointerType: 'mouse', button, shiftKey, clientY: 100 };
+    fire('pointerdown', { ...fields, clientX: 100 });
+    fire('pointermove', { ...fields, clientX: 160 }, canvas.ownerDocument);
+    fire('pointerup', { ...fields, clientX: 160 }, canvas.ownerDocument);
+  };
+
+  const start = camera.position.clone();
+  drag(2);
+  assert.ok(camera.position.equals(start));
+  drag(1);
+  assert.ok(camera.position.distanceTo(start) > 0.1);
+  assert.equal(controls.target.length(), 0);
+  const direction = camera.position.clone().sub(controls.target);
+  controls.invertHorizontal = controls.invertVertical = true;
+  drag(0);
+  assert.ok(controls.target.length() > 0.1);
+  assert.ok(camera.position.clone().sub(controls.target).distanceTo(direction) < 1e-8);
+  const target = controls.target.clone();
+  drag(1, true);
+  assert.ok(controls.target.distanceTo(target) > 0.1);
+  assert.ok(camera.position.clone().sub(controls.target).distanceTo(direction) < 1e-8);
+  const distance = controls.getDistance();
+  fire('wheel', { deltaY: -120, deltaMode: 0, ctrlKey: false });
+  assert.ok(controls.getDistance() < distance);
+  assert.equal(fire('mousedown', { button: 1 }), false);
+});
+
+test('水平和垂直翻转独立反转连续中键拖动的旋转方向', () => {
+  function orbit(horizontal, vertical) {
+    const camera = new PerspectiveCamera(37, 1);
+    camera.position.set(0, 0, 5);
+    const canvas = Object.assign(new EventTarget(), {
+      style: {}, clientHeight: 400, setPointerCapture() {}, releasePointerCapture() {},
+      ownerDocument: new EventTarget(),
+    });
+    const controls = new ViewportOrbitControls(camera, canvas);
+    configureViewportMouse(controls, canvas);
+    controls.invertHorizontal = horizontal;
+    controls.invertVertical = vertical;
+    const event = (type, clientX, clientY) => Object.assign(new Event(type), {
+      pointerId: 1, pointerType: 'mouse', button: 1, clientX, clientY,
+    });
+    canvas.dispatchEvent(event('pointerdown', 100, 100));
+    canvas.ownerDocument.dispatchEvent(event('pointermove', 130, 115));
+    canvas.ownerDocument.dispatchEvent(event('pointermove', 160, 130));
+    canvas.ownerDocument.dispatchEvent(event('pointerup', 160, 130));
+    return [controls.getAzimuthalAngle(), controls.getPolarAngle() - Math.PI / 2];
+  }
+
+  const [x, y] = orbit(false, false);
+  assert.ok(Math.abs(x) > 0.1 && Math.abs(y) > 0.1);
+  for (const [horizontal, vertical] of [[true, false], [false, true], [true, true]]) {
+    const [a, b] = orbit(horizontal, vertical);
+    assert.ok(Math.abs(a - (horizontal ? -x : x)) < 1e-8);
+    assert.ok(Math.abs(b - (vertical ? -y : y)) < 1e-8);
+  }
+});
+
+test('方向箭头只在启用且模型已加载时显示', () => {
+  const view = Object.assign(Object.create(Viewport.prototype), { directionArrows: {}, element: { dataset: {} } });
+  view.setOption('arrows', true);
+  assert.equal(view.directionArrows.visible, false);
+  view.mesh = {};
+  view.setOption('arrows', true);
+  assert.equal(view.directionArrows.visible, true);
+  view.setOption('arrows', false);
+  assert.equal(view.directionArrows.visible, false);
+});
 
 test('三栏左右和上下都按白模、贴图、线框顺序铺满画布', () => {
   const compact = (mode) => previewPanels(10, 8, mode).map(({ x, y, width, height, mode }) => [mode, x, y, width, height]);
