@@ -15,7 +15,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trigger:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+    steps:
+      - name: Check commit message
+        id: classify
+        shell: pwsh
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $message = [string]$env:COMMIT_MESSAGE
+          $mode = 'skip'
+          if ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch') {
+            # 手动运行不需要触发词，直接部署。
+            $mode = 'publish'
+          } elseif ($message -cmatch '\[pub[- ]page\]') {
+            $mode = 'publish'
+          }
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+
   build:
+    needs: trigger
+    if: needs.trigger.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     defaults:
       run:

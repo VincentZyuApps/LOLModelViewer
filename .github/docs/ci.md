@@ -18,8 +18,6 @@
 
 本地复现需要 Windows x64、.NET 10 SDK、Node.js 22 与 npm；运行桌面程序还需要 Edge WebView2 运行时。在仓库根目录执行：
 
-在仓库根目录运行：
-
 ```powershell
 npm --prefix LOLModelViewer.Webui ci
 npm --prefix LOLModelViewer.Webui test
@@ -31,8 +29,17 @@ ZIP 和校验文件输出到 `artifacts/`。完整解压 ZIP 后运行 `LOLModel
 
 ## GitHub Pages 部署
 
-[WebUI 工作流](../workflows/webui-page.yml) 在推送到 `main` 时触发，也可在仓库的 Actions 页手动运行。它使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run build`，再把生成的 `dist` 发布到 [GitHub Pages](https://vincentzyuapps.github.io/LOLModelViewer/)。
+使用 [WebUI 工作流](../workflows/webui-page.yml)。与 WinUI 工作流一样，它只检查推送的最新提交信息（含标题与正文），需要触发词才会部署。
 
-部署失败时，先在 Actions 查看失败的是构建还是发布步骤。若测试或构建失败，可在本地重跑对应的 npm 命令；若只有部署失败，检查仓库的 Pages 发布源是否为 GitHub Actions。
+| 提交信息中的触发词 | 测试与构建 | 部署到 GitHub Pages |
+| --- | --- | --- |
+| `[pub-page]` 或 `[pub page]` | 是，仅限 `main` | 是 |
+| 无匹配触发词 | 跳过 | 否 |
 
-此流程只部署静态 WebUI，不构建 WinUI、不创建版本标签，也不发布 GitHub Release。
+触发词区分大小写，方括号不可省略。在仓库的 Actions 页手动运行该工作流会直接部署，不需要触发词。
+
+部署流程使用 Node.js 22，依次执行 `npm ci`、`npm test`、`npm run build`，再把生成的 `dist` 发布到 [GitHub Pages](https://vincentzyuapps.github.io/LOLModelViewer/)。例如提交 `docs: 更新说明 [pub-page]` 并推送到 `main`，即可刷新在线版。
+
+部署失败时，先在 Actions 查看失败的是构建还是发布步骤。若测试或构建失败，可在本地重跑对应的 npm 命令；若只有部署失败，检查仓库的 Pages 发布源是否为 GitHub Actions，也可重跑失败的作业。
+
+此流程只部署静态 WebUI，不构建 WinUI、不创建版本标签，也不发布 GitHub Release；发版提交如果没带 `[pub-page]`，不会顺带更新在线版。

@@ -29,8 +29,17 @@ The ZIP and checksum are written to `artifacts/`. Extract the entire ZIP before 
 
 ## GitHub Pages Deployment
 
-The [WebUI workflow](../workflows/webui-page.yml) runs on pushes to `main` or manually from the Actions tab. It uses Node.js 22 to run `npm ci`, `npm test`, and `npm run build`, then deploys `dist` to [GitHub Pages](https://vincentzyuapps.github.io/LOLModelViewer/).
+Uses the [WebUI workflow](../workflows/webui-page.yml). Like the WinUI workflow, it only inspects the latest commit message (subject and body) of each push, and requires a marker before deploying.
 
-If deployment fails, check whether the build or deployment job failed. Re-run failed npm commands locally. For deployment-only failures, check that the Pages source is set to GitHub Actions.
+| Marker in commit message | Test and build | Deploy to GitHub Pages |
+| --- | --- | --- |
+| `[pub-page]` or `[pub page]` | Yes, on `main` only | Yes |
+| No matching marker | Skipped | No |
 
-This workflow only deploys the static WebUI; it does not build WinUI, create tags, or publish GitHub Releases.
+Markers are case-sensitive and require brackets. Running this workflow manually from the Actions tab deploys directly and needs no marker.
+
+The job uses Node.js 22 to run `npm ci`, `npm test`, and `npm run build`, then deploys `dist` to [GitHub Pages](https://vincentzyuapps.github.io/LOLModelViewer/). For example, pushing `docs: update notes [pub-page]` to `main` refreshes the hosted site.
+
+If deployment fails, check whether the build or the deployment job failed. Re-run failed npm commands locally. For deployment-only failures, check that the Pages source is set to GitHub Actions, or re-run the failed jobs.
+
+This workflow only deploys the static WebUI; it does not build WinUI, create tags, or publish GitHub Releases. A release commit without `[pub-page]` does not refresh the hosted site.
