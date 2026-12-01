@@ -1,8 +1,8 @@
-# CI and Releases
+# 🚀 CI and Releases
 
 [Back to README](../../README.md) · [简体中文](./ci.md)
 
-## WinUI Release Build
+## 📦 WinUI Release Build
 
 The [WinUI workflow](../workflows/winui-release.yml) checks only the latest commit message (subject and body) of each branch push. Manual dispatch and tag pushes do not trigger it.
 
@@ -16,6 +16,8 @@ Markers are case-sensitive and require brackets. The release marker takes preced
 
 Before releasing, set the same `x.y.z` version in `package.json`, both root version entries in `package-lock.json`, and the WinUI project file. For example, push a commit with the message `release: v0.1.1 [build-release]` to `main`. The workflow tags that commit after the build and checksum checks pass. No manual tagging is required, and existing tags are not moved.
 
+Before releasing, add a level-two heading for the version (for example, `## v0.2.3`) and a user-facing summary to the [changelog](../../CHANGELOG.md). The release notes include that section, a comparison link, and full commit messages with author and co-author information. If the section is missing, the commit log is still published.
+
 To reproduce the build locally on Windows x64, install Node.js 22 with npm, the .NET 10 SDK, and Inno Setup 6.7.4 (add `ISCC.exe` to PATH or pass its path via `-InnoCompiler`). The app also requires the Edge WebView2 Runtime. Run these commands from the repository root:
 
 ```powershell
@@ -27,7 +29,7 @@ npm --prefix LOLModelViewer.Webui run build
 
 The portable ZIP, EXE installer, and SHA-256 checksums are written to `artifacts/`. Checksum files stay in the Actions artifact; GitHub provides a `digest` for each Release asset. Choose a writable folder on first install. Upgrades reuse that folder and keep WebView2 data. The installer creates a desktop shortcut by default; untick it to skip. Extracted ZIP copies are not detected as installations. Extract the entire ZIP before running `LOLModelViewer.Winui.exe`. If the build reports that the viewer is missing, check that `LOLModelViewer.Webui/dist/index.html` exists. The bundle does not include game assets.
 
-## GitHub Pages Deployment
+## 🌐 GitHub Pages Deployment
 
 Uses the [WebUI workflow](../workflows/webui-page.yml). Like the WinUI workflow, it only inspects the latest commit message (subject and body) of each push, and requires a marker before deploying.
 

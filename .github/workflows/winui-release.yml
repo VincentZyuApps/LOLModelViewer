@@ -103,6 +103,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - uses: actions/download-artifact@v8
         with:
           name: winui-x64
@@ -125,6 +133,8 @@ jobs:
             echo "::error::$tag already points to a different commit."
             exit 1
           fi
+          notes="$RUNNER_TEMP/release-notes.md"
+          node ../.github/scripts/release-notes.mjs "$tag" "$GITHUB_SHA" > "$notes"
           gh release create "$tag" "$asset" "$installer" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "LOL Model Viewer $tag" --generate-notes
+            --title "LOL Model Viewer $tag" --notes-file "$notes"

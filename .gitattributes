@@ -1,6 +1,7 @@
 *.ps1 linguist-language=PowerShell linguist-detectable=true
-*.xaml linguist-language=XAML linguist-detectable=true
-# 让 README、CI 文档与 YAML 配置也计入仓库语言统计（默认按 prose/data 排除）。
+# Linguist 将 XAML 归为 XML；显式计入语言统计。
+*.xaml linguist-language=XML linguist-detectable=true
+# 保留 Markdown 统计，排除 YAML 配置。
 *.md linguist-detectable=true linguist-documentation=false
-*.yaml linguist-detectable=true linguist-documentation=false
-*.yml linguist-detectable=true linguist-documentation=false
+*.yaml linguist-detectable=false
+*.yml linguist-detectable=false

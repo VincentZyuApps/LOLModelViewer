@@ -90,26 +90,26 @@ dotnet run --project LOLModelViewer.Winui -p:Platform=x64
 
 | 徽章 | 技术或依赖 | 版本或兼容范围 | 用途 |
 | --- | --- | --- | --- |
-| ![JavaScript](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black) | JavaScript | ES Modules | 界面、资源索引和模型解析 |
-| ![Node.js](https://img.shields.io/badge/Node.js-20%20%2F%2022%2B-339933?logo=nodedotjs&logoColor=white) | Node.js / `node:test` | `^20.19.0 \|\| >=22.12.0` | 本地构建与内置测试运行器 |
-| ![WebGL](https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white) | WebGL | 2.0 | 浏览器与 WebView2 的 GPU 预览 |
-| ![File System Access API](https://img.shields.io/badge/File%20System-Access%20API-4285F4?logo=googlechrome&logoColor=white) | File System Access API | 推荐 Chrome / Edge | 读取用户授权的本机目录并恢复目录句柄 |
-| ![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white) | `three` | `0.187.0` | 场景、材质、相机和同步三栏渲染 |
-| ![Cinzel][badge-cinzel] | `@fontsource-variable/cinzel` | `^5.3.0` | 独立 WebUI 的拉丁字母界面字体 |
-| ![Noto Serif SC][badge-noto-serif-sc] | `@fontsource-variable/noto-serif-sc` | `^5.3.1` | 独立 WebUI 的中文界面字体 |
-| ![fzstd][badge-fzstd] | `fzstd` | `0.1.1` | 解压 WAD 中使用 Zstandard 压缩的条目 |
-| ![xxHash](https://img.shields.io/badge/xxHash-WASM-654FF0?logo=webassembly&logoColor=white) | `xxhash-wasm` | `1.1.0` | 计算 WAD 资源路径哈希 |
-| ![Texture decoder](https://img.shields.io/badge/Texture%20decoder-WASM-654FF0?logo=webassembly&logoColor=white) | `texture2ddecoder-wasm` | `1.2.2` | 解码受支持的 BC1、BC3、BC5、BC7 贴图 |
-| ![Vite](https://img.shields.io/badge/Vite-8.4.0-646CFF?logo=vite&logoColor=white) | `vite` | `8.4.0` | 本地开发服务器与静态站点构建 |
+| [![JavaScript](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules) | JavaScript | ES Modules | 界面、资源索引和模型解析 |
+| [![Node.js](https://img.shields.io/badge/Node.js-20%20%2F%2022%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/) | Node.js / `node:test` | `^20.19.0 \|\| >=22.12.0` | 本地构建与内置测试运行器 |
+| [![WebGL](https://img.shields.io/badge/WebGL-2.0-990000?logo=webgl&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext) | WebGL | 2.0 | 浏览器与 WebView2 的 GPU 预览 |
+| [![File System Access API](https://img.shields.io/badge/File%20System-Access%20API-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access) | File System Access API | 推荐 Chrome / Edge | 读取用户授权的本机目录并恢复目录句柄 |
+| [![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white)](https://threejs.org/docs/) | `three` | `0.187.0` | 场景、材质、相机和同步三栏渲染 |
+| [![Cinzel][badge-cinzel]](https://www.npmjs.com/package/@fontsource-variable/cinzel) | `@fontsource-variable/cinzel` | `^5.3.0` | 独立 WebUI 的拉丁字母界面字体 |
+| [![Noto Serif SC][badge-noto-serif-sc]](https://www.npmjs.com/package/@fontsource-variable/noto-serif-sc) | `@fontsource-variable/noto-serif-sc` | `^5.3.1` | 独立 WebUI 的中文界面字体 |
+| [![fzstd][badge-fzstd]](https://github.com/101arrowz/fzstd) | `fzstd` | `0.1.1` | 解压 WAD 中使用 Zstandard 压缩的条目 |
+| [![xxHash](https://img.shields.io/badge/xxHash-WASM-654FF0?logo=webassembly&logoColor=white)](https://www.npmjs.com/package/xxhash-wasm) | `xxhash-wasm` | `1.1.0` | 计算 WAD 资源路径哈希 |
+| [![Texture decoder](https://img.shields.io/badge/Texture%20decoder-WASM-654FF0?logo=webassembly&logoColor=white)](https://www.npmjs.com/package/texture2ddecoder-wasm) | `texture2ddecoder-wasm` | `1.2.2` | 解码受支持的 BC1、BC3、BC5、BC7 贴图 |
+| [![Vite](https://img.shields.io/badge/Vite-8.4.0-646CFF?logo=vite&logoColor=white)](https://vite.dev/guide/) | `vite` | `8.4.0` | 本地开发服务器与静态站点构建 |
 
 ### 🪟 WinUI
 
 | 徽章 | 技术或依赖 | 版本或目标 | 用途 |
 | --- | --- | --- | --- |
-| ![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white) | C# / .NET | `.NET 10`、`win-x64` | 桌面窗口、原生目录选择与视口桥接 |
-| ![WinUI][badge-winui] | WinUI 3 | Windows 10 2004 或更新版本 | Fluent 界面、随应用打包的字体与主题切换 |
-| ![WebView2][badge-webview2] | Edge WebView2 | 需安装 WebView2 运行时 | 在桌面窗口中运行共享的 Three.js / WebGL 2 视口 |
-| ![Windows App SDK][badge-windows-app-sdk] | `Microsoft.WindowsAppSDK` | `2.4.0` | WinUI 3 控件与 Windows 应用 API |
+| [![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) | C# / .NET | `.NET 10`、`win-x64` | 桌面窗口、原生目录选择与视口桥接 |
+| [![WinUI][badge-winui]](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/) | WinUI 3 | Windows 10 2004 或更新版本 | Fluent 界面、随应用打包的字体与主题切换 |
+| [![WebView2][badge-webview2]](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Edge WebView2 | 需安装 WebView2 运行时 | 在桌面窗口中运行共享的 Three.js / WebGL 2 视口 |
+| [![Windows App SDK][badge-windows-app-sdk]](https://www.nuget.org/packages/Microsoft.WindowsAppSDK) | `Microsoft.WindowsAppSDK` | `2.4.0` | WinUI 3 控件与 Windows 应用 API |
 
 WinUI 项目未单独声明 NuGet 开发或测试包；共享逻辑的测试由 Node.js 内置的 `node:test` 运行。
 
